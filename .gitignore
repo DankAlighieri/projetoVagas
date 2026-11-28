@@ -1,0 +1,41 @@
+# Segredos / variáveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Banco de dados local
+data/*.db
+data/*.db-journal
+data/*.sqlite3
+
+# Artefatos gerados
+outputs/*
+!outputs/.gitkeep
+
+# LaTeX (auxiliares de compilação)
+*.aux
+*.log
+*.out
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Ambientes virtuais
+.venv/
+venv/
+env/
+
+# IDEs / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
