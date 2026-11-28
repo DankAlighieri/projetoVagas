@@ -1,0 +1,7 @@
+# Normaliza finais de linha para LF no repositório (Linux <-> Windows)
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.pdf binary
+*.png binary
+*.db binary
