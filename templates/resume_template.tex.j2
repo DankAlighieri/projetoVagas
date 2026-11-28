@@ -1,0 +1,31 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage[margin=1.65cm,top=1.5cm,bottom=1.5cm]{geometry}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\definecolor{heading}{HTML}{007D80}
+\definecolor{body}{HTML}{263747}
+\definecolor{muted}{HTML}{607080}
+\definecolor{rulecolor}{HTML}{C7D3DA}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2pt}
+\raggedright
+
+\setlist[itemize]{leftmargin=1.25em,itemsep=2pt,topsep=3pt,parsep=0pt,partopsep=0pt}
+\titleformat{\section}{\normalsize\bfseries\color{heading}}{}{0pt}{}[\vspace{-3pt}{\color{rulecolor}\titlerule}]
+\titlespacing*{\section}{0pt}{9pt}{4pt}
+
+\newcommand{\entry}[3]{%
+  \textbf{#1}\hfill{\small\color{muted}#2}\\
+  {\bfseries\color{heading}#3}\par
+}
