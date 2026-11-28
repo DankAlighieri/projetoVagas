@@ -12,11 +12,14 @@
   - *Arquivos:* `requirements.txt`.
 - [x] **0.3. Fonte da Verdade (`data/master_resume.json`):** Salvar o JSON completo do Currículo Mestre conforme definido na Seção 3 do `PROJECT_SPEC.md`.
   - *Arquivos:* `data/master_resume.json`.
-- [ ] **0.4. Template LaTeX (`templates/resume_template.tex.j2`):** Criar o template Jinja2 com delimitadores seguros (`\VAR{}` e `\BLOCK{}`) preservando a identidade visual (`#007D80`).
+- [x] **0.4. Template LaTeX (`templates/resume_template.tex.j2`):** Criar o template Jinja2 com delimitadores seguros (`\VAR{}` e `\BLOCK{}`) preservando a identidade visual (`#007D80`).
+  - *Arquivos:* `templates/resume_template.tex.j2` (corpo completo; filtros `|url`, `|display_url`, `|latex_join` providos pelo renderer).
 
 ## Épico 1: Camada de Dados e Schemas (Pydantic + SQLite)
-- [ ] **1.1. Schemas Pydantic (`app/schemas.py`):** Definir `JobPosting`, `MatchAnalysis`, `TailoredResume`, `AuditResult`, `LLMSettings` e `ApplicationUpdate`.
-- [ ] **1.2. Banco de Dados SQLite (`app/database.py`):** Criar inicialização automática das tabelas `jobs`, `applications` e `settings` (persistindo chaves de API, modelo de triagem, modelo de reescrita e score mínimo de corte), com operações CRUD limpas.
+- [x] **1.1. Schemas Pydantic (`app/schemas.py`):** Definir `JobPosting`, `MatchAnalysis`, `TailoredResume`, `AuditResult`, `LLMSettings` e `ApplicationUpdate`.
+  - *Arquivos:* `app/schemas.py` (+ `MasterResume`, `TriageResult`, `LLMSettingsUpdate`, `ScanRequest`, `ApplicationCreate`).
+- [x] **1.2. Banco de Dados SQLite (`app/database.py`):** Criar inicialização automática das tabelas `jobs`, `applications` e `settings` (persistindo chaves de API, modelo de triagem, modelo de reescrita e score mínimo de corte), com operações CRUD limpas.
+  - *Arquivos:* `app/database.py`, `tests/conftest.py`, `tests/test_database.py`.
 
 ## Épico 2: Coleta de Vagas (Scraping Limpo & Deduplicação)
 - [ ] **2.1. Extrator de Conteúdo (`app/scraper.py`):** Implementar coleta via `Crawl4AI` / `Playwright` convertendo páginas de vagas em Markdown limpo (sem HTML bruto) e gerando hash SHA-256 para evitar reprocessamento de vagas duplicadas no SQLite.

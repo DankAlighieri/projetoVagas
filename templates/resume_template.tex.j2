@@ -29,3 +29,102 @@
   \textbf{#1}\hfill{\small\color{muted}#2}\\
   {\bfseries\color{heading}#3}\par
 }
+\hypersetup{colorlinks=true,urlcolor=heading,linkcolor=heading,pdfauthor={\VAR{personal_info.name}},pdftitle={Curriculo - \VAR{personal_info.name}}}
+
+% ============================================================================
+% Template Jinja2 com delimitadores seguros para LaTeX:
+%   \VAR{...}    -> variável (escapada automaticamente pelo renderer)
+%   \BLOCK{...}  -> estruturas de controle (for / if)
+%   \#{...}      -> comentário Jinja
+% URLs devem passar pelo filtro |url (escape específico para \href/\url).
+% ============================================================================
+
+\begin{document}
+\color{body}
+
+% ------------------------------- Cabeçalho ----------------------------------
+\begin{center}
+  {\LARGE\bfseries\color{heading}\VAR{personal_info.name}}\[4pt]
+  {\small
+  \VAR{personal_info.location}
+  \BLOCK{if personal_info.phone} \textbar{} \VAR{personal_info.phone}\BLOCK{endif}
+  \BLOCK{if personal_info.email} \textbar{} \href{mailto:\VAR{personal_info.email|url}}{\VAR{personal_info.email}}\BLOCK{endif}
+  \
+  \BLOCK{if personal_info.linkedin}\href{\VAR{personal_info.linkedin|url}}{\VAR{personal_info.linkedin|display_url}}\BLOCK{endif}
+  \BLOCK{if personal_info.linkedin and personal_info.github} \textbar{} \BLOCK{endif}
+  \BLOCK{if personal_info.github}\href{\VAR{personal_info.github|url}}{\VAR{personal_info.github|display_url}}\BLOCK{endif}
+  }
+\end{center}
+
+\BLOCK{if summary}
+% -------------------------------- Resumo ------------------------------------
+\section{Resumo}
+\VAR{summary}
+\BLOCK{endif}
+
+\BLOCK{if education}
+% ------------------------------- Formação -----------------------------------
+\section{Formação Acadêmica}
+\BLOCK{for edu in education}
+\entry{\VAR{edu.degree}}{\VAR{edu.period}}{\VAR{edu.institution}}
+\BLOCK{if not loop.last}\vspace{3pt}\BLOCK{endif}
+\BLOCK{endfor}
+\BLOCK{endif}
+
+\BLOCK{if experiences}
+% ------------------------------ Experiência ---------------------------------
+\section{Experiência}
+\BLOCK{for exp in experiences}
+\entry{\VAR{exp.organization}}{\VAR{exp.period}}{\VAR{exp.role}}
+\BLOCK{if exp.bullets}
+\begin{itemize}
+\BLOCK{for bullet in exp.bullets}
+  \item \VAR{bullet}
+\BLOCK{endfor}
+\end{itemize}
+\BLOCK{endif}
+\BLOCK{if not loop.last}\vspace{2pt}\BLOCK{endif}
+\BLOCK{endfor}
+\BLOCK{endif}
+
+\BLOCK{if projects}
+% ------------------------------- Projetos -----------------------------------
+\section{Projetos}
+\BLOCK{for proj in projects}
+\entry{\VAR{proj.name}\BLOCK{if proj.repo} {\small(\href{\VAR{proj.repo|url}}{repositório})}\BLOCK{endif}}{\VAR{proj.period}}{\VAR{proj.subtitle}}
+\BLOCK{if proj.bullets}
+\begin{itemize}
+\BLOCK{for bullet in proj.bullets}
+  \item \VAR{bullet}
+\BLOCK{endfor}
+\end{itemize}
+\BLOCK{endif}
+\BLOCK{if not loop.last}\vspace{2pt}\BLOCK{endif}
+\BLOCK{endfor}
+\BLOCK{endif}
+
+\BLOCK{if skills}
+% ------------------------------ Habilidades ---------------------------------
+\section{Habilidades Técnicas}
+\begin{itemize}[leftmargin=0pt,label={}]
+\BLOCK{for group in skills}
+  \item \textbf{\color{heading}\VAR{group.category}:} \VAR{group.items|latex_join(', ')}
+\BLOCK{endfor}
+\end{itemize}
+\BLOCK{endif}
+
+\BLOCK{if complementary_education}
+% ------------------------- Formação Complementar ----------------------------
+\section{Formação Complementar}
+\VAR{complementary_education|latex_join(' \\textbullet{} ')}
+\BLOCK{endif}
+
+\BLOCK{if personal_info.languages}
+% -------------------------------- Idiomas -----------------------------------
+\section{Idiomas}
+\BLOCK{for lang in personal_info.languages}
+\textbf{\VAR{lang.language}:} \VAR{lang.proficiency}\BLOCK{if not loop.last}\\BLOCK{endif}
+\BLOCK{endfor}
+\BLOCK{endif}
+
+\end{document}
