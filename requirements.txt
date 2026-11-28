@@ -1,0 +1,27 @@
+# AutoResume & Job Matcher — dependências (Python 3.11+, Linux e Windows)
+#
+# Instalação:
+#   python -m venv .venv
+#   Linux:   source .venv/bin/activate
+#   Windows: .venv\Scripts\Activate.ps1
+#   python -m pip install -r requirements.txt
+#   python -m playwright install chromium   # navegador usado pelo Crawl4AI/Playwright
+#
+# Requisito externo (fora do pip): pdflatex — TeX Live (Linux) ou MiKTeX (Windows).
+
+# --- Backend web ---
+fastapi>=0.165.0,<1.0
+uvicorn[standard]>=0.54.0,<1.0
+pydantic>=2.14,<3.0
+jinja2>=3.1.6,<4.0
+python-dotenv>=1.2.4,<2.0
+
+# --- HTTP (testes de conexão com Gemini / Ollama / Anthropic) ---
+httpx>=0.29.0,<1.0
+
+# --- Roteamento de LLMs ---
+litellm>=1.111.0,<2.0
+
+# --- Scraping (HTML -> Markdown limpo) ---
+crawl4ai>=0.9.6,<1.0
+playwright>=1.65.2,<2.0
