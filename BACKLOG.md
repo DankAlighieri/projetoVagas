@@ -37,7 +37,7 @@
 
 ## Épico 4: Motor de Renderização PDF (LaTeX + Diff)
 - [x] **4.1. Sanitização e Compilação (`app/renderer.py`):** Implementar função de escape de caracteres especiais do LaTeX (`&`, `%`, `$`, `#`, `_`, `{`, `}`), renderizar `resume_template.tex.j2`, compilar via `pdflatex` (tratando ausência do TeX Live/MiKTeX com mensagem clara na UI) e salvar `diff_report.md` + PDF em `outputs/`.
-  - *Arquivos:* `app/renderer.py`, `tests/test_renderer.py` (compilação real do PDF ainda não validada: este PC não tem pdflatex).
+  - *Arquivos:* `app/renderer.py`, `tests/test_renderer.py`. Compilação real validada com MiKTeX 25.12 (pdfTeX 4.23) no Windows.
 
 ## Épico 5: Backend FastAPI & Frontend Web Local (`localhost:8000`)
 - [x] **5.1. Endpoints REST (`app/main.py`):** Criar rotas para:
@@ -79,4 +79,5 @@
   - **Testado na UI (navegador):** as 4 abas renderizam sem erros de console; colar vaga → triagem sem chaves mostra erro claro; validação ao vivo do currículo mestre e Kanban OK.
   - **Próximo (6.1 real):** configurar chaves Gemini + Anthropic, instalar pdflatex, rodar uma varredura com 2 vagas reais (1 aderente, 1 não) e conferir PDF + diff. Os commits desta sessão são só locais: falta `git push`.
 - **Sessão 5 (Windows — Currículo por pessoa):** O app não traz mais o currículo de ninguém. `data/master_resume.json` foi para o `.gitignore` e removido do histórico local ainda não enviado (`git filter-branch` em `origin/main..main`). O repositório tem só o modelo fictício `data/master_resume.example.json`. A Seção 3 do `PROJECT_SPEC.md` agora descreve o schema em vez de trazer dados pessoais. Caminho configurável por `MASTER_RESUME_PATH` (`config.master_resume_path()`). API: `GET /api/master-resume` → 404 `{missing: true}` quando não cadastrado; `GET /api/master-resume/example`; `PUT` recusa salvar o modelo fictício sem alteração; `/api/health` informa `master_resume.exists`; a varredura pula a triagem (vagas ficam "Nova") enquanto não houver currículo. UI: aviso "Primeiro passo", cartão de boas-vindas e botões Importar/Exportar JSON. Testes usam sempre uma cópia temporária do modelo fictício (37 testes; 1 pulado sem pdflatex). **Atenção:** o "frist commit" já publicado no GitHub contém o `PROJECT_SPEC.md` antigo com telefone/e-mail; limpar exige reescrever o histórico remoto (force push) ou recriar o repositório.
+- **Sessão 6 (Windows — PDF validado):** MiKTeX instalado; a primeira compilação real revelou que três quebras de linha `\` do template tinham ficado com uma barra só (`\[4pt]` abria modo matemático e quebrava em `\end{center}`). Corrigido no `resume_template.tex.j2` + asserções de regressão em `tests/test_renderer.py`. Agora 37 testes passam **sem nenhum pulado** (inclui compilação PDF e E2E gerando PDF). Dica Windows: depois de instalar o MiKTeX, abra um terminal novo (ou reinicie o app que hospeda o terminal) para o PATH ser recarregado; em MiKTeX Console marque "instalar pacotes faltantes: Always".
 

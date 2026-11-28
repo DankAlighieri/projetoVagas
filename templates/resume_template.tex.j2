@@ -44,12 +44,12 @@
 
 % ------------------------------- Cabeçalho ----------------------------------
 \begin{center}
-  {\LARGE\bfseries\color{heading}\VAR{personal_info.name}}\[4pt]
+  {\LARGE\bfseries\color{heading}\VAR{personal_info.name}}\\[4pt]
   {\small
   \VAR{personal_info.location}
   \BLOCK{if personal_info.phone} \textbar{} \VAR{personal_info.phone}\BLOCK{endif}
   \BLOCK{if personal_info.email} \textbar{} \href{mailto:\VAR{personal_info.email|url}}{\VAR{personal_info.email}}\BLOCK{endif}
-  \
+  \\
   \BLOCK{if personal_info.linkedin}\href{\VAR{personal_info.linkedin|url}}{\VAR{personal_info.linkedin|display_url}}\BLOCK{endif}
   \BLOCK{if personal_info.linkedin and personal_info.github} \textbar{} \BLOCK{endif}
   \BLOCK{if personal_info.github}\href{\VAR{personal_info.github|url}}{\VAR{personal_info.github|display_url}}\BLOCK{endif}
@@ -123,7 +123,7 @@
 % -------------------------------- Idiomas -----------------------------------
 \section{Idiomas}
 \BLOCK{for lang in personal_info.languages}
-\textbf{\VAR{lang.language}:} \VAR{lang.proficiency}\BLOCK{if not loop.last}\\BLOCK{endif}
+\textbf{\VAR{lang.language}:} \VAR{lang.proficiency}\BLOCK{if not loop.last}\\\BLOCK{endif}
 \BLOCK{endfor}
 \BLOCK{endif}
 

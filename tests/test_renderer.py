@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 from app import renderer
@@ -25,6 +27,9 @@ def test_render_tex_escapes_llm_text_and_keeps_master_urls(master):
     assert r"\href{https://github.com/perfil-exemplo/classificador}{repositório}" in tex
     assert "MARIA EXEMPLO DA SILVA" in tex and r"\definecolor{heading}{HTML}{007D80}" in tex
     assert r"\VAR{" not in tex and r"\BLOCK{" not in tex
+    # quebras de linha LaTeX precisam de duas barras (uma só abre modo matemático em "\[")
+    assert r"MARIA EXEMPLO DA SILVA}\\[4pt]" in tex
+    assert re.search(r"\{maria\.exemplo@example\.com\}\s*\\\\\n", tex)  # quebra contato -> links
     assert tex.count(r"\begin{itemize}") == tex.count(r"\end{itemize}")
     assert r"Curso de Introdução a Machine Learning \textbullet{} Curso de Sistemas" in tex
     assert tex.rstrip().endswith(r"\end{document}")
