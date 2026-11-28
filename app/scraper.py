@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import os
 import re
 import sys
 import unicodedata
@@ -26,6 +27,8 @@ from urllib.parse import urldefrag, urljoin, urlparse
 import httpx
 
 from app import database as db
+
+os.environ.setdefault("CRAWL4AI_NO_CLOUD_NOTICE", "1")
 
 logger = logging.getLogger(__name__)
 
@@ -256,7 +259,12 @@ def _extract_crawl4ai_links(result: Any, base_url: str) -> list[str]:
 
 async def _fetch_with_crawl4ai(url: str) -> FetchedPage:
     from crawl4ai import AsyncWebCrawler, BrowserConfig, CacheMode, CrawlerRunConfig
-    from crawl4ai import DefaultMarkdownGenerator, PruningContentFilter
+    from crawl4ai import DefaultMarkdownGenerator
+
+    try:
+        from crawl4ai import PruningContentFilterLXML as PruningFilter
+    except ImportError:  # versões antigas do Crawl4AI
+        from crawl4ai import PruningContentFilter as PruningFilter
 
     browser_config = BrowserConfig(headless=True, verbose=False, user_agent=USER_AGENT)
     run_config = CrawlerRunConfig(
@@ -265,7 +273,7 @@ async def _fetch_with_crawl4ai(url: str) -> FetchedPage:
         remove_overlay_elements=True,
         page_timeout=45_000,
         markdown_generator=DefaultMarkdownGenerator(
-            content_filter=PruningContentFilter(threshold=0.45, threshold_type="dynamic"),
+            content_filter=PruningFilter(threshold=0.45, threshold_type="dynamic"),
             options={"ignore_images": True},
         ),
         verbose=False,

@@ -105,6 +105,19 @@ def _provider(model: str) -> str:
     return model.split("/", 1)[0].lower() if "/" in model else "openai"
 
 
+def _ensure_ollama_reachable(api_base: str) -> None:
+    """Falha rápido (3s) se o Ollama não estiver rodando, em vez dos ~30s do litellm."""
+    import httpx
+
+    try:
+        httpx.get(f"{api_base.rstrip('/')}/api/tags", timeout=3).raise_for_status()
+    except httpx.HTTPError as exc:
+        raise LLMError(
+            f"Ollama indisponível em {api_base} ({exc.__class__.__name__}). "
+            "Inicie com 'ollama serve' e baixe o modelo com 'ollama pull qwen2.5:7b'."
+        ) from exc
+
+
 def _call_llm(
     model: str,
     messages: list[dict[str, str]],
@@ -132,6 +145,7 @@ def _call_llm(
         kwargs["temperature"] = 0.1
         _gemini_limiter.wait(settings.triage_rate_limit_seconds)
     elif provider == "ollama":
+        _ensure_ollama_reachable(settings.ollama_api_base)
         kwargs["api_base"] = settings.ollama_api_base
         kwargs["temperature"] = 0.1
     elif provider == "anthropic":

@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
+
+# Isola banco e outputs dos testes ANTES de importar o app (get_config é cacheado).
+_TMP = Path(tempfile.mkdtemp(prefix="autoresume-tests-"))
+os.environ["DATABASE_PATH"] = str(_TMP / "app.db")
+os.environ["OUTPUTS_DIR"] = str(_TMP / "outputs")
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:

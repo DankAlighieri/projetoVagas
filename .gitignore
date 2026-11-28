@@ -39,3 +39,7 @@ env/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Backups automáticos do editor do currículo mestre
+data/*.backup.json
+data/*.json.tmp

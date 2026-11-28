@@ -21,6 +21,7 @@ httpx>=0.29.0,<1.0
 
 # --- Roteamento de LLMs ---
 litellm>=1.111.0,<2.0
+tenacity>=9.0,<10.0   # exigido pelo litellm quando num_retries é usado
 
 # --- Scraping (HTML -> Markdown limpo) ---
 crawl4ai>=0.9.6,<1.0

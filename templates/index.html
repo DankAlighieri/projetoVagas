@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoResume & Job Matcher</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: { colors: { brand: { 50: '#e6f4f4', 100: '#c2e4e4', 500: '#00989b', 600: '#007D80', 700: '#006466', 900: '#003b3c' }, ink: '#263747' } } } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
+  <style>
+    [x-cloak] { display: none !important; }
+    .md h1 { font-size: 1.25rem; font-weight: 700; margin: .5rem 0; color: #007D80; }
+    .md h2 { font-size: 1.05rem; font-weight: 700; margin: 1rem 0 .4rem; color: #007D80; }
+    .md h3 { font-weight: 600; margin: .8rem 0 .3rem; }
+    .md ul { list-style: disc; padding-left: 1.25rem; margin: .3rem 0; }
+    .md p { margin: .35rem 0; }
+    .md code { background: #eef2f4; padding: 0 .25rem; border-radius: .25rem; font-size: .8em; }
+    .md hr { margin: .8rem 0; border-color: #dbe3e8; }
+    .kanban-col.drag-over { outline: 2px dashed #007D80; outline-offset: -4px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-ink min-h-screen" x-data="app()" x-init="init()">
+
+  <!-- Cabeçalho -->
+  <header class="bg-brand-600 text-white shadow">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight">AutoResume &amp; Job Matcher</h1>
+        <p class="text-brand-100 text-xs">Triagem custo zero · Reescrita sem alucinação · Gestão de candidaturas</p>
+      </div>
+      <nav class="flex flex-wrap gap-1">
+        <template x-for="t in tabs" :key="t.id">
+          <button @click="setTab(t.id)" class="px-3 py-1.5 rounded-md text-sm font-medium transition"
+                  :class="tab === t.id ? 'bg-white text-brand-700' : 'text-white/90 hover:bg-brand-700'"
+                  x-text="t.label"></button>
+        </template>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Toasts -->
+  <div class="fixed bottom-4 right-4 z-50 space-y-2 w-80">
+    <template x-for="n in toasts" :key="n.id">
+      <div class="rounded-lg shadow-lg px-4 py-3 text-sm text-white"
+           :class="{'bg-emerald-600': n.type==='ok', 'bg-rose-600': n.type==='error', 'bg-slate-700': n.type==='info'}"
+           x-text="n.text"></div>
+    </template>
+  </div>
+
+  <main class="max-w-7xl mx-auto px-4 py-6">
+
+    <!-- Aviso LaTeX -->
+    <div x-cloak x-show="health && !health.latex.available"
+         class="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      <strong>pdflatex não encontrado.</strong> Os currículos serão gerados como <code>.tex</code>, mas o PDF não será compilado.
+      <span x-text="health?.latex?.hint"></span>
+    </div>
+
+    <!-- ============================ ABA 1: VAGAS ============================ -->
+    <section x-show="tab==='jobs'" x-cloak>
+      <!-- KPIs -->
+      <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-5">
+        <template x-for="k in kpis()" :key="k.label">
+          <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+            <p class="text-xs uppercase tracking-wide text-slate-500" x-text="k.label"></p>
+            <p class="text-2xl font-bold mt-1" :class="k.color || 'text-ink'" x-text="k.value"></p>
+          </div>
+        </template>
+      </div>
+
+      <!-- Barra de varredura -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="font-semibold text-brand-700">Varredura de vagas</h2>
+          <button @click="manual.open = true" class="text-sm text-brand-700 hover:underline">+ Colar vaga manualmente</button>
+        </div>
+        <div class="grid md:grid-cols-2 gap-3">
+          <label class="text-sm">
+            <span class="text-slate-600">URLs diretas de vagas (uma por linha)</span>
+            <textarea x-model="scanForm.urls" rows="3" placeholder="https://empresa.gupy.io/jobs/123..."
+                      class="mt-1 w-full rounded-md border-slate-300 border px-2 py-1.5 text-sm font-mono focus:ring-brand-500 focus:border-brand-500"></textarea>
+          </label>
+          <label class="text-sm">
+            <span class="text-slate-600">URLs de páginas de busca (uma por linha)</span>
+            <textarea x-model="scanForm.search_urls" rows="3" placeholder="https://portal.com/vagas?q=estagio+python"
+                      class="mt-1 w-full rounded-md border-slate-300 border px-2 py-1.5 text-sm font-mono"></textarea>
+          </label>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 mt-3 text-sm">
+          <label class="flex items-center gap-2"><input type="checkbox" x-model="scanForm.use_saved_search_urls" class="accent-brand-600">
+            Incluir buscas salvas (<span x-text="settings.search_urls?.length || 0"></span>)</label>
+          <label class="flex items-center gap-2"><input type="checkbox" x-model="scanForm.run_triage" class="accent-brand-600"> Rodar triagem com IA</label>
+          <label class="flex items-center gap-2">Máx. links/busca
+            <input type="number" min="1" max="100" x-model.number="scanForm.max_links_per_search" class="w-16 border rounded px-1 py-0.5"></label>
+          <div class="ml-auto flex gap-2">
+            <button x-show="!scan.running" @click="startScan()"
+                    class="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-md font-medium">Iniciar varredura</button>
+            <button x-show="scan.running" @click="stopScan()"
+                    class="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-md font-medium">Parar</button>
+          </div>
+        </div>
+        <div x-show="scan.running || scan.finished_at" class="mt-4">
+          <div class="flex justify-between text-xs text-slate-600 mb-1">
+            <span><strong x-text="phaseLabel(scan.phase)"></strong> · <span x-text="scan.done"></span>/<span x-text="scan.total"></span></span>
+            <span>novas <b x-text="scan.created"></b> · ignoradas <b x-text="scan.skipped"></b> · erros <b x-text="scan.errors"></b> · aprovadas <b x-text="scan.approved"></b></span>
+          </div>
+          <div class="h-2 bg-slate-200 rounded-full overflow-hidden">
+            <div class="h-full bg-brand-500 transition-all" :class="scan.running && 'animate-pulse'" :style="`width:${scan.percent}%`"></div>
+          </div>
+          <details class="mt-2">
+            <summary class="text-xs text-slate-500 cursor-pointer">Log da varredura</summary>
+            <pre class="mt-1 max-h-48 overflow-auto bg-slate-900 text-slate-100 text-xs p-2 rounded" x-text="scan.log.join('\n')"></pre>
+          </details>
+        </div>
+      </div>
+
+      <!-- Filtros -->
+      <div class="flex flex-wrap items-end gap-3 mb-3 text-sm">
+        <label>Status<br>
+          <select x-model="filters.status" @change="loadJobs()" class="border rounded px-2 py-1.5 bg-white">
+            <option value="">Todos</option>
+            <template x-for="s in jobStatuses" :key="s.id"><option :value="s.id" x-text="s.label"></option></template>
+          </select></label>
+        <label>Score mínimo: <b x-text="filters.min_score"></b>%<br>
+          <input type="range" min="0" max="100" step="5" x-model.number="filters.min_score" @change="loadJobs()" class="accent-brand-600 w-40"></label>
+        <label class="flex-1 min-w-[12rem]">Buscar<br>
+          <input type="search" x-model="filters.q" @input.debounce.400ms="loadJobs()" placeholder="título, empresa, local..."
+                 class="w-full border rounded px-2 py-1.5"></label>
+        <label class="flex items-center gap-2 pb-2"><input type="checkbox" x-model="filters.archived" @change="loadJobs()" class="accent-brand-600"> Arquivadas</label>
+        <button @click="loadJobs()" class="border rounded px-3 py-1.5 bg-white hover:bg-slate-100">Atualizar</button>
+      </div>
+
+      <!-- Tabela -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
+            <tr>
+              <th class="px-3 py-2 text-left">Score</th><th class="px-3 py-2 text-left">Vaga</th>
+              <th class="px-3 py-2 text-left">Local</th><th class="px-3 py-2 text-left">Status</th>
+              <th class="px-3 py-2 text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="job in jobs" :key="job.id">
+              <tr class="border-t border-slate-100 hover:bg-slate-50">
+                <td class="px-3 py-2">
+                  <span class="inline-block min-w-[3rem] text-center rounded-full px-2 py-0.5 font-semibold text-xs"
+                        :class="scoreClass(job.score)" x-text="job.score === null ? '—' : job.score + '%'"></span>
+                </td>
+                <td class="px-3 py-2">
+                  <button @click="openJob(job.id)" class="font-medium text-left hover:text-brand-700" x-text="job.title || job.url || ('Vaga #' + job.id)"></button>
+                  <div class="text-xs text-slate-500" x-text="[job.company, job.source].filter(Boolean).join(' · ')"></div>
+                </td>
+                <td class="px-3 py-2 text-slate-600" x-text="job.location || '—'"></td>
+                <td class="px-3 py-2"><span class="text-xs rounded px-2 py-0.5" :class="statusClass(job.status)" x-text="statusLabel(job.status)"></span>
+                  <div x-show="job.error" class="text-xs text-rose-600 max-w-xs truncate" :title="job.error" x-text="job.error"></div></td>
+                <td class="px-3 py-2 text-right whitespace-nowrap space-x-1">
+                  <button @click="openJob(job.id)" class="text-xs border rounded px-2 py-1 hover:bg-slate-100">Ver</button>
+                  <button x-show="job.status==='nova' || job.status==='erro'" @click="retriage(job)" class="text-xs border rounded px-2 py-1 hover:bg-slate-100">Triar</button>
+                  <button x-show="job.posting || job.match" @click="generate(job)" :disabled="busy[job.id]"
+                          class="text-xs rounded px-2 py-1 text-white disabled:opacity-50"
+                          :class="(job.score ?? 0) >= settings.min_score ? 'bg-brand-600 hover:bg-brand-700' : 'bg-slate-400 hover:bg-slate-500'"
+                          x-text="busy[job.id] ? 'Gerando...' : (job.application_id ? 'Regerar' : 'Gerar CV')"></button>
+                  <button x-show="!job.archived" @click="archive(job, true)" class="text-xs border rounded px-2 py-1 hover:bg-slate-100">Arquivar</button>
+                  <button x-show="job.archived" @click="archive(job, false)" class="text-xs border rounded px-2 py-1 hover:bg-slate-100">Restaurar</button>
+                </td>
+              </tr>
+            </template>
+            <tr x-show="!jobs.length"><td colspan="5" class="px-3 py-10 text-center text-slate-500">Nenhuma vaga encontrada. Inicie uma varredura acima.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ========================= ABA 2: INSCRITAS ========================== -->
+    <section x-show="tab==='applications'" x-cloak>
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-brand-700">Pipeline de candidaturas</h2>
+        <button @click="loadApplications()" class="border rounded px-3 py-1.5 bg-white hover:bg-slate-100 text-sm">Atualizar</button>
+      </div>
+      <div class="flex gap-3 overflow-x-auto pb-4">
+        <template x-for="col in appStatuses" :key="col.id">
+          <div class="kanban-col flex-shrink-0 w-72 bg-slate-100 rounded-xl p-2"
+               @dragover.prevent="$el.classList.add('drag-over')" @dragleave="$el.classList.remove('drag-over')"
+               @drop.prevent="$el.classList.remove('drag-over'); dropApplication(col.id)">
+            <div class="flex justify-between items-center px-1 mb-2">
+              <h3 class="text-sm font-semibold" x-text="col.label"></h3>
+              <span class="text-xs bg-white rounded-full px-2" x-text="applications.filter(a => a.status===col.id).length"></span>
+            </div>
+            <div class="space-y-2 min-h-[4rem]">
+              <template x-for="a in applications.filter(a => a.status===col.id)" :key="a.id">
+                <div class="bg-white rounded-lg shadow-sm border border-slate-200 p-3 text-sm" draggable="true" @dragstart="dragging = a">
+                  <div class="flex justify-between gap-2">
+                    <button @click="openJob(a.job_id)" class="font-medium text-left hover:text-brand-700" x-text="a.title || ('Vaga #' + a.job_id)"></button>
+                    <span class="text-xs rounded-full px-2 h-fit" :class="scoreClass(a.score)" x-text="a.score !== null ? a.score + '%' : ''"></span>
+                  </div>
+                  <p class="text-xs text-slate-500" x-text="a.company || '—'"></p>
+                  <p x-show="a.applied_at" class="text-xs text-slate-400">Enviada em <span x-text="fmtDate(a.applied_at)"></span></p>
+                  <div class="flex flex-wrap gap-2 mt-2 text-xs">
+                    <a x-show="a.pdf_path" :href="`/api/jobs/${a.job_id}/pdf`" target="_blank" class="text-brand-700 hover:underline">PDF enviado</a>
+                    <a x-show="a.tex_path" :href="`/api/jobs/${a.job_id}/tex`" class="text-brand-700 hover:underline">.tex</a>
+                    <a x-show="a.url" :href="a.url" target="_blank" rel="noopener" class="text-brand-700 hover:underline">Vaga ↗</a>
+                  </div>
+                  <select class="mt-2 w-full border rounded px-1 py-1 text-xs" :value="a.status" @change="updateApplication(a, {status: $event.target.value})">
+                    <template x-for="s in appStatuses" :key="s.id"><option :value="s.id" x-text="s.label" :selected="s.id===a.status"></option></template>
+                  </select>
+                  <textarea class="mt-2 w-full border rounded px-2 py-1 text-xs" rows="2" placeholder="Anotações..."
+                            x-model="a.notes" @blur="updateApplication(a, {notes: a.notes}, true)"></textarea>
+                </div>
+              </template>
+            </div>
+          </div>
+        </template>
+      </div>
+      <p x-show="!applications.length" class="text-center text-slate-500 py-8">Nenhuma candidatura ainda. Gere um currículo na aba de vagas para iniciar o pipeline.</p>
+    </section>
+
+    <!-- ========================= ABA 3: LLMs =============================== -->
+    <section x-show="tab==='settings'" x-cloak class="grid lg:grid-cols-2 gap-5">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4">
+        <h2 class="font-semibold text-brand-700">Chaves e modelos</h2>
+        <template x-for="p in providers" :key="p.id">
+          <div class="border rounded-lg p-3">
+            <div class="flex justify-between items-center">
+              <h3 class="font-medium text-sm" x-text="p.label"></h3>
+              <button @click="testProvider(p.id)" class="text-xs border rounded px-2 py-1 hover:bg-slate-100"
+                      x-text="tests[p.id]?.loading ? 'Testando...' : 'Testar conexão'"></button>
+            </div>
+            <template x-if="p.keyField">
+              <label class="block text-xs mt-2 text-slate-600">Chave de API
+                <input type="password" autocomplete="off" x-model="settingsForm[p.keyField]" :placeholder="settings[p.keyField] || 'não configurada'"
+                       class="mt-1 w-full border rounded px-2 py-1.5 text-sm font-mono"></label>
+            </template>
+            <template x-if="p.baseField">
+              <label class="block text-xs mt-2 text-slate-600">URL base
+                <input type="text" x-model="settingsForm[p.baseField]" class="mt-1 w-full border rounded px-2 py-1.5 text-sm font-mono"></label>
+            </template>
+            <label class="block text-xs mt-2 text-slate-600" x-text="p.modelLabel"></label>
+            <input type="text" :list="'models-' + p.id" x-model="settingsForm[p.modelField]" class="mt-1 w-full border rounded px-2 py-1.5 text-sm font-mono">
+            <datalist :id="'models-' + p.id"><template x-for="m in p.suggestions"><option :value="m"></option></template></datalist>
+            <p x-show="tests[p.id]?.message" class="text-xs mt-2" :class="tests[p.id]?.ok ? 'text-emerald-700' : 'text-rose-700'"
+               x-text="(tests[p.id]?.ok ? '✔ ' : '✖ ') + tests[p.id]?.message + (tests[p.id]?.latency_ms ? ` (${tests[p.id].latency_ms} ms)` : '')"></p>
+          </div>
+        </template>
+      </div>
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4">
+        <h2 class="font-semibold text-brand-700">Regras do pipeline</h2>
+        <label class="block text-sm">Score mínimo de corte: <b x-text="settingsForm.min_score"></b>%
+          <input type="range" min="0" max="100" x-model.number="settingsForm.min_score" class="w-full accent-brand-600"></label>
+        <label class="block text-sm">Intervalo entre chamadas ao Gemini (s)
+          <input type="number" min="0" max="120" step="0.5" x-model.number="settingsForm.triage_rate_limit_seconds" class="mt-1 w-24 border rounded px-2 py-1"></label>
+        <label class="block text-sm">Retries do guardrail anti-alucinação
+          <input type="number" min="0" max="5" x-model.number="settingsForm.max_hallucination_retries" class="mt-1 w-24 border rounded px-2 py-1"></label>
+        <label class="block text-sm">URLs de busca salvas (uma por linha)
+          <textarea rows="5" x-model="settingsForm.search_urls_text" class="mt-1 w-full border rounded px-2 py-1.5 text-sm font-mono"></textarea></label>
+        <div class="text-xs text-slate-600 border-t pt-3">
+          <p><b>pdflatex:</b> <span x-text="health?.latex?.available ? health.latex.path : 'não encontrado'"></span></p>
+        </div>
+        <div class="flex gap-2">
+          <button @click="saveSettings()" class="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-md font-medium">Salvar configurações</button>
+          <button @click="loadSettings()" class="border px-4 py-2 rounded-md">Descartar alterações</button>
+        </div>
+        <p class="text-xs text-slate-500">As chaves são salvas apenas no SQLite local (<code>data/autoresume.db</code>, ignorado pelo Git) e exibidas mascaradas.</p>
+      </div>
+    </section>
+
+    <!-- ===================== ABA 4: CURRÍCULO MESTRE ======================= -->
+    <section x-show="tab==='master'" x-cloak>
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-lg font-semibold text-brand-700">Currículo mestre (fonte da verdade)</h2>
+          <p class="text-xs text-slate-500">Tudo que a IA pode usar sai daqui. O guardrail bloqueia qualquer termo ausente neste JSON.</p>
+        </div>
+        <div class="flex gap-2">
+          <button @click="formatMaster()" class="border rounded px-3 py-1.5 bg-white text-sm">Formatar</button>
+          <button @click="loadMaster()" class="border rounded px-3 py-1.5 bg-white text-sm">Recarregar</button>
+          <button @click="saveMaster()" :disabled="!master.valid" class="bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white px-4 py-1.5 rounded-md text-sm font-medium">Salvar</button>
+        </div>
+      </div>
+      <div class="grid lg:grid-cols-3 gap-4">
+        <textarea x-model="master.text" @input.debounce.500ms="validateMaster()" spellcheck="false"
+                  class="lg:col-span-2 h-[70vh] w-full border rounded-lg p-3 font-mono text-xs bg-white"></textarea>
+        <div class="bg-white rounded-lg border p-4 text-sm h-fit">
+          <p class="font-semibold mb-2" :class="master.valid ? 'text-emerald-700' : 'text-rose-700'"
+             x-text="master.valid ? '✔ JSON válido' : '✖ JSON inválido'"></p>
+          <template x-if="master.valid && master.summary">
+            <ul class="text-slate-600 space-y-1">
+              <li><b x-text="master.summary.experiences"></b> experiências</li>
+              <li><b x-text="master.summary.projects"></b> projetos</li>
+              <li><b x-text="master.summary.skills"></b> skills no inventário</li>
+            </ul>
+          </template>
+          <ul class="text-xs text-rose-700 space-y-1 mt-2 max-h-[55vh] overflow-auto">
+            <template x-for="e in master.errors"><li><code x-text="e.loc"></code> — <span x-text="e.msg"></span></li></template>
+          </ul>
+          <p x-show="master.dirty" class="text-xs text-amber-700 mt-3">Alterações não salvas.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========================= MODAL: DETALHE DA VAGA ======================= -->
+  <div x-cloak x-show="detail.open" class="fixed inset-0 z-40 bg-black/50 flex items-stretch md:items-center justify-center p-0 md:p-4" @keydown.escape.window="detail.open=false">
+    <div class="bg-white w-full max-w-7xl md:rounded-xl shadow-xl flex flex-col max-h-screen md:max-h-[94vh]" @click.outside="detail.open=false">
+      <div class="flex items-start justify-between gap-3 border-b px-5 py-3">
+        <div>
+          <h2 class="text-lg font-semibold" x-text="detail.job?.title || ('Vaga #' + detail.job?.id)"></h2>
+          <p class="text-sm text-slate-500">
+            <span x-text="[detail.job?.company, detail.job?.location, detail.job?.posting?.modality].filter(Boolean).join(' · ')"></span>
+            <a x-show="detail.job?.url" :href="detail.job?.url" target="_blank" rel="noopener" class="ml-2 text-brand-700 hover:underline">abrir vaga ↗</a>
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="rounded-full px-3 py-1 text-sm font-bold" :class="scoreClass(detail.job?.score)" x-text="detail.job?.score != null ? detail.job.score + '%' : 'sem score'"></span>
+          <button x-show="detail.job?.posting" @click="generate(detail.job)" :disabled="busy[detail.job?.id]"
+                  class="bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm px-3 py-1.5 rounded-md"
+                  x-text="busy[detail.job?.id] ? 'Gerando...' : (detail.job?.application ? 'Regerar CV' : 'Gerar CV')"></button>
+          <button x-show="detail.job?.application" @click="markApplied(detail.job)" class="border text-sm px-3 py-1.5 rounded-md hover:bg-slate-100">Marcar como enviada</button>
+          <button @click="detail.open=false" class="text-2xl leading-none px-2 text-slate-500 hover:text-ink">&times;</button>
+        </div>
+      </div>
+      <div class="flex border-b text-sm px-5">
+        <template x-for="t in [['cv','Currículo + Diff'],['analysis','Análise'],['raw','Vaga (Markdown)']]">
+          <button @click="detail.view=t[0]" class="px-3 py-2 -mb-px border-b-2" :class="detail.view===t[0] ? 'border-brand-600 text-brand-700 font-medium' : 'border-transparent text-slate-500'" x-text="t[1]"></button>
+        </template>
+      </div>
+      <div class="flex-1 overflow-hidden">
+        <!-- CV + Diff dividido -->
+        <div x-show="detail.view==='cv'" class="grid md:grid-cols-2 h-full min-h-[60vh]">
+          <div class="border-r bg-slate-100 flex flex-col min-h-[50vh]">
+            <template x-if="detail.job?.application?.pdf_path">
+              <iframe :src="`/api/jobs/${detail.job.id}/pdf?t=${detail.stamp}`" class="w-full flex-1 min-h-[60vh]"></iframe>
+            </template>
+            <div x-show="!detail.job?.application?.pdf_path" class="m-auto text-center text-sm text-slate-500 p-6">
+              <p x-show="!detail.job?.application">Nenhum currículo gerado para esta vaga ainda.</p>
+              <p x-show="detail.job?.application && detail.job?.status==='bloqueada'" class="text-rose-700 font-medium">PDF bloqueado pelo guardrail anti-alucinação. Veja o relatório ao lado.</p>
+              <p x-show="detail.job?.application?.tex_path && !detail.job?.application?.pdf_path">PDF não compilado (<span x-text="detail.job?.error || 'pdflatex indisponível'"></span>).
+                <a :href="`/api/jobs/${detail.job?.id}/tex`" class="text-brand-700 underline">Baixar .tex</a></p>
+            </div>
+            <div x-show="detail.job?.application?.pdf_path" class="px-3 py-2 text-xs flex gap-3 border-t bg-white">
+              <a :href="`/api/jobs/${detail.job?.id}/pdf?download=true`" class="text-brand-700 hover:underline">Baixar PDF</a>
+              <a :href="`/api/jobs/${detail.job?.id}/tex`" class="text-brand-700 hover:underline">Baixar .tex</a>
+            </div>
+          </div>
+          <div class="overflow-auto p-5 md text-sm" x-html="detail.diffHtml || '<p class=&quot;text-slate-500&quot;>O relatório de diferenças aparece aqui após a geração.</p>'"></div>
+        </div>
+        <!-- Análise -->
+        <div x-show="detail.view==='analysis'" class="overflow-auto p-5 text-sm h-full max-h-[75vh] space-y-4">
+          <template x-if="detail.job?.match">
+            <div class="space-y-3">
+              <p x-text="detail.job.match.justification"></p>
+              <div><h4 class="font-semibold text-brand-700 mb-1">Skills atendidas</h4>
+                <div class="flex flex-wrap gap-1"><template x-for="s in detail.job.match.matched_skills"><span class="bg-emerald-100 text-emerald-800 rounded px-2 py-0.5 text-xs" x-text="s"></span></template></div></div>
+              <div><h4 class="font-semibold text-brand-700 mb-1">Lacunas</h4>
+                <div class="flex flex-wrap gap-1"><template x-for="s in detail.job.match.missing_skills"><span class="bg-rose-100 text-rose-800 rounded px-2 py-0.5 text-xs" x-text="s"></span></template></div></div>
+            </div>
+          </template>
+          <template x-if="detail.job?.posting">
+            <div class="space-y-2">
+              <h4 class="font-semibold text-brand-700">Resumo da vaga</h4>
+              <p x-text="detail.job.posting.description_summary"></p>
+              <p><b>Obrigatórios:</b> <span x-text="detail.job.posting.required_skills.join(', ') || '—'"></span></p>
+              <p><b>Diferenciais:</b> <span x-text="detail.job.posting.nice_to_have_skills.join(', ') || '—'"></span></p>
+              <p><b>Estágio:</b> <span x-text="detail.job.posting.is_internship ? 'sim' : 'não'"></span> · <b>Prazo:</b> <span x-text="detail.job.posting.deadline || '—'"></span></p>
+              <p class="text-xs text-slate-500">Triada com <span x-text="detail.job.triage_model"></span></p>
+            </div>
+          </template>
+          <p x-show="!detail.job?.match" class="text-slate-500">Vaga ainda não triada.</p>
+        </div>
+        <pre x-show="detail.view==='raw'" class="overflow-auto p-5 text-xs whitespace-pre-wrap h-full max-h-[75vh]" x-text="detail.job?.markdown"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================= MODAL: VAGA MANUAL =========================== -->
+  <div x-cloak x-show="manual.open" class="fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl p-5 space-y-3" @click.outside="manual.open=false">
+      <h2 class="font-semibold text-brand-700">Colar vaga manualmente</h2>
+      <p class="text-xs text-slate-500">Útil para portais que exigem login (ex.: LinkedIn). O texto é convertido em Markdown limpo e deduplicado por hash.</p>
+      <input x-model="manual.title" placeholder="Título (opcional)" class="w-full border rounded px-2 py-1.5 text-sm">
+      <input x-model="manual.url" placeholder="URL da vaga (opcional)" class="w-full border rounded px-2 py-1.5 text-sm font-mono">
+      <textarea x-model="manual.markdown" rows="12" placeholder="Cole aqui a descrição completa da vaga..." class="w-full border rounded px-2 py-1.5 text-sm"></textarea>
+      <div class="flex justify-end gap-2">
+        <button @click="manual.open=false" class="border px-4 py-2 rounded-md text-sm">Cancelar</button>
+        <button @click="submitManual(true)" class="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-md text-sm">Salvar e triar</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+function app() {
+  const lines = (text) => (text || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  return {
+    tab: 'jobs',
+    tabs: [
+      { id: 'jobs', label: 'Vagas disponíveis' },
+      { id: 'applications', label: 'Vagas inscritas' },
+      { id: 'settings', label: 'Configuração de LLMs' },
+      { id: 'master', label: 'Currículo mestre' },
+    ],
+    jobStatuses: [
+      { id: 'nova', label: 'Nova' }, { id: 'triada', label: 'Triada' }, { id: 'aprovada', label: 'Aprovada' },
+      { id: 'descartada', label: 'Descartada' }, { id: 'gerada', label: 'CV gerado' },
+      { id: 'bloqueada', label: 'Bloqueada' }, { id: 'erro', label: 'Erro' },
+    ],
+    appStatuses: [
+      { id: 'a_enviar', label: 'A enviar' }, { id: 'enviada', label: 'Enviada' }, { id: 'em_analise', label: 'Em análise' },
+      { id: 'entrevista', label: 'Entrevista' }, { id: 'teste_tecnico', label: 'Teste técnico' }, { id: 'oferta', label: 'Oferta' },
+      { id: 'rejeitada', label: 'Rejeitada' }, { id: 'desistencia', label: 'Desistência' },
+    ],
+    providers: [
+      { id: 'gemini', label: 'Estágio A — Google Gemini (Free Tier)', keyField: 'gemini_api_key', modelField: 'triage_model',
+        modelLabel: 'Modelo de triagem', suggestions: ['gemini/gemini-2.5-flash', 'gemini/gemini-2.5-flash-lite'] },
+      { id: 'ollama', label: 'Fallback local — Ollama', baseField: 'ollama_api_base', modelField: 'fallback_model',
+        modelLabel: 'Modelo de fallback', suggestions: ['ollama/qwen2.5:7b', 'ollama/llama3.1:8b'] },
+      { id: 'anthropic', label: 'Estágio B — Anthropic Claude', keyField: 'anthropic_api_key', modelField: 'rewrite_model',
+        modelLabel: 'Modelo de reescrita', suggestions: ['anthropic/claude-sonnet-5-5', 'anthropic/claude-opus-5-5'] },
+    ],
+    toasts: [], health: null, stats: {}, jobs: [], applications: [], busy: {}, dragging: null,
+    filters: { status: '', min_score: 0, q: '', archived: false },
+    scanForm: { urls: '', search_urls: '', use_saved_search_urls: true, run_triage: true, max_links_per_search: 15 },
+    scan: { running: false, log: [], percent: 0, done: 0, total: 0 },
+    settings: { min_score: 65, search_urls: [] }, settingsForm: {}, tests: {},
+    master: { text: '', valid: true, errors: [], summary: null, dirty: false },
+    detail: { open: false, job: null, view: 'cv', diffHtml: '', stamp: 0 },
+    manual: { open: false, title: '', url: '', markdown: '' },
+    pollTimer: null,
+
+    async init() {
+      const hash = location.hash.replace('#', '');
+      if (this.tabs.some(t => t.id === hash)) this.tab = hash;
+      await Promise.all([this.loadHealth(), this.loadSettings(), this.loadJobs(), this.loadStats()]);
+      const status = await this.api('/api/scan/status');
+      if (status) { this.scan = status; if (status.running) this.pollScan(); }
+      if (this.tab === 'applications') this.loadApplications();
+      if (this.tab === 'master') this.loadMaster();
+    },
+    setTab(id) {
+      if (this.tab === 'master' && this.master.dirty && !confirm('Descartar alterações não salvas do currículo mestre?')) return;
+      this.tab = id; location.hash = id;
+      if (id === 'applications') this.loadApplications();
+      if (id === 'master') this.loadMaster();
+      if (id === 'settings') { this.loadSettings(); this.loadHealth(); }
+      if (id === 'jobs') { this.loadJobs(); this.loadStats(); }
+    },
+
+    // ----------------------------- utilidades -----------------------------
+    toast(text, type = 'info') {
+      const id = Date.now() + Math.random();
+      this.toasts.push({ id, text, type });
+      setTimeout(() => { this.toasts = this.toasts.filter(t => t.id !== id); }, type === 'error' ? 8000 : 4000);
+    },
+    async api(url, options = {}) {
+      try {
+        const opts = { headers: { 'Content-Type': 'application/json' }, ...options };
+        if (opts.body && typeof opts.body !== 'string') opts.body = JSON.stringify(opts.body);
+        const res = await fetch(url, opts);
+        const isJson = (res.headers.get('content-type') || '').includes('json');
+        const data = isJson ? await res.json() : await res.text();
+        if (!res.ok) {
+          const detail = isJson ? data.detail : data;
+          const err = new Error(typeof detail === 'string' ? detail : (detail?.message || JSON.stringify(detail)));
+          err.detail = detail; err.status = res.status; throw err;
+        }
+        return data;
+      } catch (e) {
+        if (options.silent) throw e;
+        this.toast(e.message || 'Erro de rede', 'error');
+        return null;
+      }
+    },
+    scoreClass(score) {
+      if (score === null || score === undefined) return 'bg-slate-100 text-slate-500';
+      if (score >= this.settings.min_score) return 'bg-emerald-100 text-emerald-800';
+      if (score >= this.settings.min_score - 20) return 'bg-amber-100 text-amber-800';
+      return 'bg-rose-100 text-rose-700';
+    },
+    statusClass(s) {
+      return ({ aprovada: 'bg-emerald-50 text-emerald-700', gerada: 'bg-brand-50 text-brand-700', descartada: 'bg-slate-100 text-slate-500',
+                bloqueada: 'bg-rose-100 text-rose-700', erro: 'bg-rose-50 text-rose-600', nova: 'bg-sky-50 text-sky-700' })[s] || 'bg-slate-100';
+    },
+    statusLabel(s) { return (this.jobStatuses.find(x => x.id === s) || { label: s }).label; },
+    phaseLabel(p) { return ({ coletando: 'Coletando', triando: 'Triando com IA', concluido: 'Concluído', erro: 'Erro', ocioso: 'Ocioso' })[p] || p; },
+    fmtDate(iso) { return iso ? new Date(iso).toLocaleDateString('pt-BR') : ''; },
+    kpis() {
+      const s = this.stats || {};
+      return [
+        { label: 'Vagas ativas', value: s.total ?? 0 },
+        { label: `Acima de ${s.min_score ?? 65}%`, value: s.above_min_score ?? 0, color: 'text-emerald-700' },
+        { label: 'Score médio', value: s.average_score != null ? s.average_score + '%' : '—' },
+        { label: 'Aguardando triagem', value: s.by_status?.nova ?? 0, color: 'text-sky-700' },
+        { label: 'Candidaturas', value: s.applications ?? 0, color: 'text-brand-700' },
+      ];
+    },
+
+    // ------------------------------- dados --------------------------------
+    async loadHealth() { this.health = await this.api('/api/health'); },
+    async loadStats() { this.stats = (await this.api('/api/stats')) || {}; },
+    async loadJobs() {
+      const p = new URLSearchParams();
+      if (this.filters.status) p.set('status', this.filters.status);
+      if (this.filters.min_score > 0) p.set('min_score', this.filters.min_score);
+      if (this.filters.q) p.set('q', this.filters.q);
+      p.set('archived', this.filters.archived);
+      this.jobs = (await this.api('/api/jobs?' + p.toString())) || [];
+    },
+    async loadApplications() { this.applications = (await this.api('/api/applications')) || []; },
+
+    // ----------------------------- varredura ------------------------------
+    async startScan() {
+      const body = { ...this.scanForm, urls: lines(this.scanForm.urls), search_urls: lines(this.scanForm.search_urls) };
+      const res = await this.api('/api/scan', { method: 'POST', body });
+      if (res) { this.scan = res; this.toast('Varredura iniciada.', 'info'); this.pollScan(); }
+    },
+    async stopScan() { await this.api('/api/scan/stop', { method: 'POST' }); },
+    pollScan() {
+      clearInterval(this.pollTimer);
+      this.pollTimer = setInterval(async () => {
+        const s = await this.api('/api/scan/status');
+        if (!s) return;
+        const created = s.created !== this.scan.created || s.triaged !== this.scan.triaged;
+        this.scan = s;
+        if (created) { this.loadJobs(); this.loadStats(); }
+        if (!s.running) {
+          clearInterval(this.pollTimer); this.loadJobs(); this.loadStats();
+          this.toast(`Varredura concluída: ${s.created} nova(s), ${s.approved} aprovada(s).`, s.phase === 'erro' ? 'error' : 'ok');
+        }
+      }, 1500);
+    },
+    async submitManual() {
+      const res = await this.api('/api/jobs/manual', { method: 'POST', body: { title: this.manual.title || null, url: this.manual.url || null, markdown: this.manual.markdown } });
+      if (!res) return;
+      this.manual = { open: false, title: '', url: '', markdown: '' };
+      this.toast(res.created ? 'Vaga cadastrada. Triando...' : 'Vaga já existia (mesmo conteúdo).', 'info');
+      await this.retriage(res.job);
+    },
+
+    // ------------------------------- ações --------------------------------
+    async retriage(job) {
+      this.busy[job.id] = true;
+      const res = await this.api(`/api/jobs/${job.id}/triage`, { method: 'POST' });
+      this.busy[job.id] = false;
+      if (res) this.toast(`Vaga #${job.id}: score ${res.score}% (${this.statusLabel(res.status)})`, 'ok');
+      this.loadJobs(); this.loadStats();
+    },
+    async generate(job) {
+      let force = false;
+      if ((job.score ?? 0) < this.settings.min_score) {
+        if (!confirm(`Score ${job.score}% abaixo do corte (${this.settings.min_score}%). Gerar mesmo assim? (consome créditos da Anthropic)`)) return;
+        force = true;
+      }
+      this.busy[job.id] = true;
+      this.toast('Gerando currículo sob medida (pode levar até 1-2 min)...', 'info');
+      const res = await this.api(`/api/jobs/${job.id}/generate?force=${force}`, { method: 'POST' });
+      this.busy[job.id] = false;
+      if (res) {
+        const ok = res.status === 'gerada';
+        this.toast(ok ? `CV gerado após ${res.attempts} tentativa(s). ${res.pdf_path ? '' : res.message}` : res.message, ok ? 'ok' : 'error');
+        await this.openJob(job.id);
+      }
+      this.loadJobs(); this.loadStats();
+    },
+    async archive(job, value) {
+      await this.api(`/api/jobs/${job.id}/${value ? 'archive' : 'unarchive'}`, { method: 'POST' });
+      this.loadJobs(); this.loadStats();
+    },
+    async openJob(id) {
+      const job = await this.api(`/api/jobs/${id}`);
+      if (!job) return;
+      this.detail = { open: true, job, view: job.application ? 'cv' : 'analysis', diffHtml: '', stamp: Date.now() };
+      if (job.application?.diff_path) {
+        const md = await this.api(`/api/jobs/${id}/diff`);
+        if (md) this.detail.diffHtml = DOMPurify.sanitize(marked.parse(md));
+      }
+    },
+    async markApplied(job) {
+      const appId = job.application?.id;
+      if (!appId) return;
+      const res = await this.api(`/api/applications/${appId}`, { method: 'PATCH', body: { status: 'enviada' } });
+      if (res) { this.toast('Candidatura marcada como enviada.', 'ok'); this.openJob(job.id); }
+    },
+    async updateApplication(a, patch, quiet = false) {
+      const res = await this.api(`/api/applications/${a.id}`, { method: 'PATCH', body: patch });
+      if (res) { Object.assign(a, res); if (!quiet) this.toast('Candidatura atualizada.', 'ok'); }
+    },
+    async dropApplication(status) {
+      if (this.dragging && this.dragging.status !== status) await this.updateApplication(this.dragging, { status });
+      this.dragging = null;
+    },
+
+    // --------------------------- configurações ----------------------------
+    async loadSettings() {
+      const s = await this.api('/api/settings');
+      if (!s) return;
+      this.settings = s;
+      this.settingsForm = { ...s, gemini_api_key: '', anthropic_api_key: '', search_urls_text: (s.search_urls || []).join('\n') };
+    },
+    async saveSettings() {
+      const f = this.settingsForm;
+      const body = {
+        ollama_api_base: f.ollama_api_base, triage_model: f.triage_model, fallback_model: f.fallback_model,
+        rewrite_model: f.rewrite_model, min_score: f.min_score, triage_rate_limit_seconds: f.triage_rate_limit_seconds,
+        max_hallucination_retries: f.max_hallucination_retries, search_urls: lines(f.search_urls_text),
+      };
+      if (f.gemini_api_key) body.gemini_api_key = f.gemini_api_key;
+      if (f.anthropic_api_key) body.anthropic_api_key = f.anthropic_api_key;
+      const res = await this.api('/api/settings', { method: 'PUT', body });
+      if (res) { this.toast('Configurações salvas.', 'ok'); await this.loadSettings(); this.loadStats(); }
+    },
+    async testProvider(id) {
+      this.tests[id] = { loading: true };
+      const res = await this.api(`/api/settings/test/${id}`, { method: 'POST' });
+      this.tests[id] = res || { ok: false, message: 'Falha na requisição' };
+    },
+
+    // -------------------------- currículo mestre --------------------------
+    async loadMaster() {
+      const data = await this.api('/api/master-resume');
+      if (!data) return;
+      this.master.text = JSON.stringify(data, null, 2);
+      this.master.dirty = false;
+      await this.validateMaster(false);
+    },
+    formatMaster() {
+      try { this.master.text = JSON.stringify(JSON.parse(this.master.text), null, 2); } catch (e) { this.toast('JSON com erro de sintaxe: ' + e.message, 'error'); }
+    },
+    async validateMaster(markDirty = true) {
+      if (markDirty) this.master.dirty = true;
+      let parsed;
+      try { parsed = JSON.parse(this.master.text); }
+      catch (e) { this.master.valid = false; this.master.errors = [{ loc: 'sintaxe', msg: e.message }]; return; }
+      try {
+        this.master.summary = await this.api('/api/master-resume/validate', { method: 'POST', body: parsed, silent: true });
+        this.master.valid = true; this.master.errors = [];
+      } catch (e) {
+        this.master.valid = false;
+        this.master.errors = e.detail?.errors || [{ loc: '—', msg: e.message }];
+      }
+    },
+    async saveMaster() {
+      await this.validateMaster(false);
+      if (!this.master.valid) return this.toast('Corrija os erros antes de salvar.', 'error');
+      const res = await this.api('/api/master-resume', { method: 'PUT', body: JSON.parse(this.master.text) });
+      if (res) { this.master.dirty = false; this.toast('Currículo mestre salvo (backup criado).', 'ok'); }
+    },
+  };
+}
+</script>
+</body>
+</html>

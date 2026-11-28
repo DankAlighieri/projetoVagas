@@ -40,7 +40,7 @@
   - *Arquivos:* `app/renderer.py`, `tests/test_renderer.py` (compilação real do PDF ainda não validada: este PC não tem pdflatex).
 
 ## Épico 5: Backend FastAPI & Frontend Web Local (`localhost:8000`)
-- [ ] **5.1. Endpoints REST (`app/main.py`):** Criar rotas para:
+- [x] **5.1. Endpoints REST (`app/main.py`):** Criar rotas para:
   - Disparar scraping/triagem (com status de progresso).
   - Listar, filtrar e arquivar vagas disponíveis.
   - Acionar geração de currículo sob medida para uma vaga específica.
@@ -48,14 +48,17 @@
   - Gerenciar pipeline de vagas inscritas (mudar status, editar anotações).
   - Ler/salvar configurações de LLMs e testar conexão com Gemini, Ollama e Anthropic.
   - Ler/editar `data/master_resume.json` com validação Pydantic.
-- [ ] **5.2. Interface SPA (`templates/index.html`):** Construir frontend responsivo em **HTML5 + Tailwind CSS + Alpine.js** com as 4 abas:
+  - *Arquivos:* `app/main.py` (rotas `/api/scan*`, `/api/jobs*` incl. `/manual`, `/generate`, `/pdf`, `/diff`, `/tex`; `/api/applications*`; `/api/settings*` + `/test/{gemini|ollama|anthropic}`; `/api/master-resume*`), `tests/test_api.py`, `.claude/launch.json`.
+- [x] **5.2. Interface SPA (`templates/index.html`):** Construir frontend responsivo em **HTML5 + Tailwind CSS + Alpine.js** com as 4 abas:
   1. *Dashboard Vagas Disponíveis* (KPIs, barra de varredura, tabela com badges de score, modal dividido PDF `<iframe>` + Diff).
   2. *Dashboard Vagas Inscritas* (Pipeline/Kanban com status, link para o PDF exato enviado e anotações).
   3. *Configuração de LLMs* (Chaves mascaradas, seletores de modelo, slider de score mínimo, botão "Testar Conexão").
   4. *Editor do Currículo Mestre* (Validação em tempo real).
+  - *Arquivos:* `templates/index.html` (4 abas; modal dividido PDF `<iframe>` + diff renderizado com marked + DOMPurify; Kanban com drag-and-drop; colar vaga manualmente).
 
 ## Épico 6: Testes End-to-End e Refinamento
-- [ ] **6.1. Teste de Ponta a Ponta:** Validar fluxo completo com 2 vagas reais (1 aprovada `>= 65%` e 1 descartada `< 65%`), checando bloqueio anti-alucinação e compilação PDF.
+- [~] **6.1. Teste de Ponta a Ponta:** Validar fluxo completo com 2 vagas reais (1 aprovada `>= 65%` e 1 descartada `< 65%`), checando bloqueio anti-alucinação e compilação PDF.
+  - *Arquivos:* `tests/test_e2e.py`, `tests/fake_llm.py`. Versão automatizada (LLMs simulados, vagas servidas localmente e coletadas pelo Crawl4AI real) **passa**. Pendente: rodar com 2 vagas reais + chaves Gemini/Anthropic reais + pdflatex (este PC não tem pdflatex nem chaves).
 
 ---
 
@@ -66,3 +69,13 @@
 - **Sessão 1 (Windows — Tarefa 0.1 concluída):** Criada a árvore `app/`, `data/`, `outputs/` (com `.gitkeep`; `templates/` já existia). `.gitignore` ignora `.env`, `data/*.db`, `outputs/*`, auxiliares LaTeX, `__pycache__`, `.venv/`. `.env.example` lista chaves (Gemini/Anthropic), modelos, `OLLAMA_API_BASE`, `MIN_SCORE=65`, host/porta. `app/config.py` centraliza **todos** os caminhos via `pathlib.Path` (`BASE_DIR`, `DATA_DIR`, `MASTER_RESUME_PATH`, `RESUME_TEMPLATE_PATH`, `INDEX_HTML_PATH`, etc.), `get_config()` (lê `.env` com python-dotenv ou parser interno de fallback), `ensure_directories()` e `job_output_dir(job_id)` (sanitiza o id). Módulos futuros devem importar caminhos daqui. Smoke test OK em Python 3.11. Obs.: a pasta ainda não é um repositório Git — rodar `git init` antes do primeiro push. **Próximo:** 0.2 (`requirements.txt`).
 - **Sessão 2 (Windows — Tarefa 0.2 concluída):** `requirements.txt` criado com faixas compatíveis (mínimo = versão atual do PyPI em 2026-11-28, teto na próxima major): `fastapi 0.165`, `uvicorn[standard] 0.54`, `pydantic 2.14`, `jinja2 3.1.6`, `python-dotenv 1.2.4`, `httpx 0.29`, `litellm 1.111`, `crawl4ai 0.9.6`, `playwright 1.65.2`. Resolução validada com `pip install --dry-run` (112 pacotes, sem conflitos) — nada foi instalado ainda. Setup em cada PC: criar `.venv`, `pip install -r requirements.txt` e `python -m playwright install chromium`; `pdflatex` (TeX Live/MiKTeX) é requisito externo. Dica Windows: se o pip quebrar com `UnicodeEncodeError` no console, usar `PYTHONIOENCODING=utf-8`. **Próximo:** 0.3 (`data/master_resume.json`).
 - **Sessão 3 (Windows — Tarefa 0.3 concluída):** `data/master_resume.json` gerado por extração programática da Seção 3 do `PROJECT_SPEC.md` (sem transcrição manual), em UTF-8 sem BOM, indent 2, acentos preservados. Estrutura: `personal_info`, `education`, `complementary_education`, `skills_inventory` (8 categorias, 61 skills), `experiences` (6) e `projects` (7), com 13 ids únicos. **Correção aplicada:** os 6 campos de URL (`personal_info.linkedin`, `personal_info.github` e `repo` de 4 projetos) vinham no spec no formato Markdown `[url](url)` (resíduo de copiar e colar); foram salvos como URL pura para não quebrar `\href{}` no LaTeX nem o validador anti-alucinação. Todo o resto é idêntico ao spec (verificado campo a campo). Obs.: no `PROJECT_SPEC.md` o bloco ```json da Seção 3 não tem cerca de fechamento, e as URLs lá continuam no formato antigo; `data/master_resume.json` passa a ser a fonte da verdade. **Próximo:** 0.4 (completar `templates/resume_template.tex.j2`; hoje o arquivo só tem o preâmbulo, cores e o comando `\entry`).
+- **Sessão 4 (Windows — Tarefas 0.4 a 5.2 concluídas; 6.1 parcial):** Implementado o app inteiro. Destaques técnicos para a próxima sessão:
+  - **Setup:** `.venv` + `pip install -r requirements.txt` + `python -m playwright install chromium`. Adicionado `tenacity` ao `requirements.txt` (o litellm exige quando `num_retries` é usado). `.gitattributes` normaliza LF. `README.md` com instruções. Rodar: `python -m app.main` → `http://localhost:8000`. Testes: `python -m pytest -q` (35 passam, 1 pulado = compilação PDF sem pdflatex).
+  - **Template (0.4):** delimitadores `\VAR{}`/`\BLOCK{}`/`\#{}`; nunca escrever esses delimitadores em comentários do `.tex.j2` (o Jinja interpreta). Para chave `items` de dict use `group['items']` (senão resolve `dict.items`). Filtros: `|url`, `|display_url`, `|latex_join(sep)`; todo `\VAR` é escapado via `finalize`.
+  - **Dados (1.x):** status de vaga: `nova → aprovada/descartada → gerada | bloqueada | erro`. Candidatura é criada ao gerar o CV (status `a_enviar`). Chaves de API ficam no SQLite (mascaradas na API; enviar a máscara não sobrescreve).
+  - **Scraper (2.x):** Crawl4AI (Chromium) com fallback httpx + conversor HTML→Markdown da stdlib. Dedup por URL normalizada e por SHA-256 do conteúdo normalizado. Busca: heurística de links de vaga (mesmo domínio registrável ou portais conhecidos).
+  - **LLM (3.x):** litellm. Gemini com rate limit de 4s; fallback para Ollama se a chave faltar ou a chamada falhar (checagem rápida de 3s do Ollama antes de chamar). Claude Sonnet 5.5 **sem `temperature`** (a API rejeita valores não-padrão), `max_tokens=16000`. Respostas validadas por Pydantic com 1 tentativa de reparo do JSON. Guardrail: skills ∈ inventário; id/empresa/cargo/período/nome/repo idênticos ao mestre (normalizando traços/caixa/acentos); bullets e resumo sem tecnologias de `TECH_TERMS` ausentes no mestre, sem números/métricas novos, sem exigências da vaga que o candidato não tem e sem o nome da empresa da vaga nos bullets. Reprovado → retry com feedback (até 2x) → status `bloqueada`, sem PDF.
+  - **Renderer (4.1):** gera `outputs/job_<id>_<slug>/curriculo.tex`, `curriculo.pdf` e `diff_report.md`. **A compilação real com pdflatex ainda não foi validada** (este PC não tem TeX). Na próxima máquina com TeX: `python -m pytest -q tests/test_renderer.py` (o teste `test_render_resume_compiles_pdf` deixa de ser pulado).
+  - **Testado na UI (navegador):** as 4 abas renderizam sem erros de console; colar vaga → triagem sem chaves mostra erro claro; validação ao vivo do currículo mestre e Kanban OK.
+  - **Próximo (6.1 real):** configurar chaves Gemini + Anthropic, instalar pdflatex, rodar uma varredura com 2 vagas reais (1 aderente, 1 não) e conferir PDF + diff. Os commits desta sessão são só locais: falta `git push`.
+
