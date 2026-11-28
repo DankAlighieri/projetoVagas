@@ -32,11 +32,11 @@
 \hypersetup{colorlinks=true,urlcolor=heading,linkcolor=heading,pdfauthor={\VAR{personal_info.name}},pdftitle={Curriculo - \VAR{personal_info.name}}}
 
 % ============================================================================
-% Template Jinja2 com delimitadores seguros para LaTeX:
-%   \VAR{...}    -> variável (escapada automaticamente pelo renderer)
-%   \BLOCK{...}  -> estruturas de controle (for / if)
-%   \#{...}      -> comentário Jinja
-% URLs devem passar pelo filtro |url (escape específico para \href/\url).
+% Template Jinja2 com delimitadores seguros para LaTeX (ver app/renderer.py):
+%   VAR    -> variável (escapada automaticamente pelo renderer)
+%   BLOCK  -> estruturas de controle (for / if)
+%   Comentários Jinja: barra invertida + cerquilha + chave.
+% URLs devem passar pelo filtro "url" (escape específico para href).
 % ============================================================================
 
 \begin{document}
@@ -108,7 +108,7 @@
 \section{Habilidades Técnicas}
 \begin{itemize}[leftmargin=0pt,label={}]
 \BLOCK{for group in skills}
-  \item \textbf{\color{heading}\VAR{group.category}:} \VAR{group.items|latex_join(', ')}
+  \item \textbf{\color{heading}\VAR{group.category}:} \VAR{group['items']|latex_join(', ')}
 \BLOCK{endfor}
 \end{itemize}
 \BLOCK{endif}

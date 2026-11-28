@@ -22,16 +22,22 @@
   - *Arquivos:* `app/database.py`, `tests/conftest.py`, `tests/test_database.py`.
 
 ## Épico 2: Coleta de Vagas (Scraping Limpo & Deduplicação)
-- [ ] **2.1. Extrator de Conteúdo (`app/scraper.py`):** Implementar coleta via `Crawl4AI` / `Playwright` convertendo páginas de vagas em Markdown limpo (sem HTML bruto) e gerando hash SHA-256 para evitar reprocessamento de vagas duplicadas no SQLite.
-- [ ] **2.2. Suporte a Lote e Fontes:** Permitir ingestão via lista de URLs diretas ou URLs de busca configuradas na interface.
+- [x] **2.1. Extrator de Conteúdo (`app/scraper.py`):** Implementar coleta via `Crawl4AI` / `Playwright` convertendo páginas de vagas em Markdown limpo (sem HTML bruto) e gerando hash SHA-256 para evitar reprocessamento de vagas duplicadas no SQLite.
+  - *Arquivos:* `app/scraper.py` (Crawl4AI + fallback httpx/HTML->Markdown da stdlib; `content_hash` SHA-256 normalizado; dedup por URL e por hash), `tests/test_scraper.py`.
+- [x] **2.2. Suporte a Lote e Fontes:** Permitir ingestão via lista de URLs diretas ou URLs de busca configuradas na interface.
+  - *Arquivos:* `app/scraper.py` (`ingest_batch`, `discover_from_search`, `extract_job_links`; URLs de busca salvas em `settings.search_urls`).
 
 ## Épico 3: Pipeline de IA Híbrido & Guardrail Anti-Alucinação
-- [ ] **3.1. Estágio A — Triagem Custo Zero (`app/llm_pipeline.py`):** Integrar `litellm` usando `gemini/gemini-2.5-flash` (Google AI Studio Free Tier, com *rate limit* seguro) e *fallback* automático para `ollama/qwen2.5:7b` caso ocorra erro de cota ou ausência de chave. Extrair `JobPosting` e calcular `MatchAnalysis` (score 0–100%).
-- [ ] **3.2. Estágio B — Reescrita Cirúrgica (`app/llm_pipeline.py`):** Para vagas com score `>= min_score`, acionar `anthropic/claude-sonnet-5-5` com System Prompt estrito para gerar `TailoredResume` + `diff_report`.
-- [ ] **3.3. Validador Determinístico (`verify_no_hallucinations`):** Implementar auditoria em Python que cruza todas as *hard skills*, empresas, cargos e datas gerados contra `data/master_resume.json`. Bloquear PDF e disparar retry automático (até 2x) caso detecte termo inventado.
+- [x] **3.1. Estágio A — Triagem Custo Zero (`app/llm_pipeline.py`):** Integrar `litellm` usando `gemini/gemini-2.5-flash` (Google AI Studio Free Tier, com *rate limit* seguro) e *fallback* automático para `ollama/qwen2.5:7b` caso ocorra erro de cota ou ausência de chave. Extrair `JobPosting` e calcular `MatchAnalysis` (score 0–100%).
+  - *Arquivos:* `app/llm_pipeline.py` (`triage_job`, `triage_and_store`, rate limiter 4s, fallback Gemini -> Ollama, pós-processamento que remove skills/ids inexistentes).
+- [x] **3.2. Estágio B — Reescrita Cirúrgica (`app/llm_pipeline.py`):** Para vagas com score `>= min_score`, acionar `anthropic/claude-sonnet-5-5` com System Prompt estrito para gerar `TailoredResume` + `diff_report`.
+  - *Arquivos:* `app/llm_pipeline.py` (`tailor_resume`, `generate_for_job`; sem `temperature` para o Claude Sonnet 5.5).
+- [x] **3.3. Validador Determinístico (`verify_no_hallucinations`):** Implementar auditoria em Python que cruza todas as *hard skills*, empresas, cargos e datas gerados contra `data/master_resume.json`. Bloquear PDF e disparar retry automático (até 2x) caso detecte termo inventado.
+  - *Arquivos:* `app/llm_pipeline.py` (`verify_no_hallucinations`), `tests/test_guardrail.py`, `tests/factories.py`.
 
 ## Épico 4: Motor de Renderização PDF (LaTeX + Diff)
-- [ ] **4.1. Sanitização e Compilação (`app/renderer.py`):** Implementar função de escape de caracteres especiais do LaTeX (`&`, `%`, `$`, `#`, `_`, `{`, `}`), renderizar `resume_template.tex.j2`, compilar via `pdflatex` (tratando ausência do TeX Live/MiKTeX com mensagem clara na UI) e salvar `diff_report.md` + PDF em `outputs/`.
+- [x] **4.1. Sanitização e Compilação (`app/renderer.py`):** Implementar função de escape de caracteres especiais do LaTeX (`&`, `%`, `$`, `#`, `_`, `{`, `}`), renderizar `resume_template.tex.j2`, compilar via `pdflatex` (tratando ausência do TeX Live/MiKTeX com mensagem clara na UI) e salvar `diff_report.md` + PDF em `outputs/`.
+  - *Arquivos:* `app/renderer.py`, `tests/test_renderer.py` (compilação real do PDF ainda não validada: este PC não tem pdflatex).
 
 ## Épico 5: Backend FastAPI & Frontend Web Local (`localhost:8000`)
 - [ ] **5.1. Endpoints REST (`app/main.py`):** Criar rotas para:
