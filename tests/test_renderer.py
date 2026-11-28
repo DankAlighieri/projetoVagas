@@ -22,11 +22,11 @@ def test_render_tex_escapes_llm_text_and_keeps_master_urls(master):
     tex = renderer.render_tex(master, t)
     assert r"\textbackslash{}input\{/etc/passwd\} \& 50\% \_teste\_" in tex
     assert "malicioso" not in tex
-    assert r"\href{https://github.com/DankAlighieri/processoseletivoIA}{repositório}" in tex
-    assert "GUILHERME EMETÉRIO" in tex and r"\definecolor{heading}{HTML}{007D80}" in tex
+    assert r"\href{https://github.com/perfil-exemplo/classificador}{repositório}" in tex
+    assert "MARIA EXEMPLO DA SILVA" in tex and r"\definecolor{heading}{HTML}{007D80}" in tex
     assert r"\VAR{" not in tex and r"\BLOCK{" not in tex
     assert tex.count(r"\begin{itemize}") == tex.count(r"\end{itemize}")
-    assert r"Fundamentos em IoT e Edge AI \textbullet{} Introdução" in tex
+    assert r"Curso de Introdução a Machine Learning \textbullet{} Curso de Sistemas" in tex
     assert tex.rstrip().endswith(r"\end{document}")
 
 

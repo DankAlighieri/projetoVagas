@@ -18,8 +18,8 @@ def faithful_tailored(master: MasterResume, **overrides) -> TailoredResume:
     inv = master.skills_inventory
     data = dict(
         summary=(
-            "Estudante de Engenharia de Computação na UNIVASF com experiência em Python, "
-            "Machine Learning e sistemas embarcados com ESP32."
+            "Estudante de Engenharia de Computação com experiência em Python, "
+            "Visão Computacional e sistemas embarcados com ESP32."
         ),
         skills=[
             SkillGroup(category="Linguagens", items=inv.languages[:4]),
@@ -65,8 +65,8 @@ def ml_match(score: int = 82) -> MatchAnalysis:
         score=score,
         matched_skills=["Python", "TensorFlow", "Visão Computacional"],
         missing_skills=["Docker", "PyTorch", "AWS"],
-        relevant_experience_ids=["exp_neurotriagem"],
-        relevant_project_ids=["proj_mnist"],
+        relevant_experience_ids=["exp_laboratorio"],
+        relevant_project_ids=["proj_classificador"],
         justification="Forte aderência em IA.",
         recommendation="aplicar",
     )

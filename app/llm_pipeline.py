@@ -32,7 +32,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from app import database as db
-from app.config import MASTER_RESUME_PATH
+from app.config import master_resume_path
 from app.schemas import (
     SKILL_CATEGORY_LABELS,
     AuditIssue,
@@ -59,8 +59,21 @@ class LLMError(RuntimeError):
 # --------------------------------------------------------------------------- #
 # Currículo mestre
 # --------------------------------------------------------------------------- #
+class MasterResumeMissingError(LLMError):
+    """A pessoa ainda não cadastrou o próprio currículo mestre."""
+
+
 def load_master_resume() -> MasterResume:
-    return MasterResume.model_validate_json(MASTER_RESUME_PATH.read_text(encoding="utf-8"))
+    path = master_resume_path()
+    if not path.is_file():
+        raise MasterResumeMissingError(
+            "Currículo mestre não cadastrado. Abra a aba 'Currículo mestre', preencha seus dados "
+            "(você pode partir do modelo de exemplo) e salve antes de triar ou gerar currículos."
+        )
+    try:
+        return MasterResume.model_validate_json(path.read_text(encoding="utf-8"))
+    except ValidationError as exc:
+        raise LLMError(f"Currículo mestre inválido ({path.name}): {exc.error_count()} erro(s). Corrija na aba 'Currículo mestre'.") from exc
 
 
 def _compact_master_for_triage(master: MasterResume) -> dict[str, Any]:

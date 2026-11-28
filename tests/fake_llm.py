@@ -58,7 +58,7 @@ def triage_payload(title: str, company: str, score: int, required: list[str]) ->
         "match": {
             "score": score, "matched_skills": [s for s in required if s in {"Python", "TensorFlow", "C", "ESP32"}],
             "missing_skills": [s for s in required if s not in {"Python", "TensorFlow", "C", "ESP32"}],
-            "relevant_experience_ids": ["exp_neurotriagem"], "relevant_project_ids": ["proj_mnist"],
+            "relevant_experience_ids": ["exp_laboratorio"], "relevant_project_ids": ["proj_classificador"],
             "justification": "Avaliação simulada.", "recommendation": "aplicar" if score >= 65 else "descartar",
         },
     }

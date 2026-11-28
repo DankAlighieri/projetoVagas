@@ -19,7 +19,7 @@ def test_faithful_resume_passes(master):
 
 def test_real_metrics_are_allowed(master):
     t = faithful_tailored(master)
-    t.projects[0].bullets = ["CNN com 99,16% de acurácia e redução de 91,6% no tamanho do modelo."]
+    t.projects[0].bullets = ["CNN com 97,8% de acurácia e redução de 85% no tamanho do modelo."]
     assert verify_no_hallucinations(t, master, ml_posting()).passed
 
 
@@ -69,9 +69,9 @@ def test_summary_may_mention_target_company_but_not_unknown_tech(master):
 
 def test_post_process_match_drops_unknown_items(master):
     m = ml_match()
-    m = m.model_copy(update={"matched_skills": ["python", "Docker"], "relevant_project_ids": ["proj_mnist", "x"]})
+    m = m.model_copy(update={"matched_skills": ["python", "Docker"], "relevant_project_ids": ["proj_classificador", "x"]})
     out = _post_process_match(m, master, min_score=65)
-    assert out.matched_skills == ["Python"] and out.relevant_project_ids == ["proj_mnist"]
+    assert out.matched_skills == ["Python"] and out.relevant_project_ids == ["proj_classificador"]
     assert _post_process_match(ml_match(30), master, 65).recommendation == "descartar"
 
 

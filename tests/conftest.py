@@ -13,14 +13,18 @@ import pytest
 _TMP = Path(tempfile.mkdtemp(prefix="autoresume-tests-"))
 os.environ["DATABASE_PATH"] = str(_TMP / "app.db")
 os.environ["OUTPUTS_DIR"] = str(_TMP / "outputs")
+# Os testes usam SEMPRE o currículo fictício (cópia temporária), nunca o currículo real.
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+_MASTER_COPY = _TMP / "master_resume.json"
+_MASTER_COPY.write_bytes((ROOT_DIR / "data" / "master_resume.example.json").read_bytes())
+os.environ["MASTER_RESUME_PATH"] = str(_MASTER_COPY)
 
-ROOT = Path(__file__).resolve().parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from app import database  # noqa: E402
 from app.schemas import MasterResume  # noqa: E402
-from app.config import MASTER_RESUME_PATH  # noqa: E402
+from app.config import master_resume_path  # noqa: E402
 
 
 @pytest.fixture()
@@ -32,4 +36,4 @@ def db_path(tmp_path: Path) -> Path:
 
 @pytest.fixture(scope="session")
 def master() -> MasterResume:
-    return MasterResume.model_validate_json(MASTER_RESUME_PATH.read_text(encoding="utf-8"))
+    return MasterResume.model_validate_json(master_resume_path().read_text(encoding="utf-8"))

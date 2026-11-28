@@ -24,7 +24,14 @@ from pydantic import ValidationError
 
 from app import database as db
 from app import llm_pipeline, renderer, scraper
-from app.config import INDEX_HTML_PATH, MASTER_RESUME_PATH, ensure_directories, get_config
+from app.config import (
+    INDEX_HTML_PATH,
+    MASTER_RESUME_EXAMPLE_PATH,
+    ensure_directories,
+    get_config,
+    master_resume_exists,
+    master_resume_path,
+)
 from app.schemas import (
     ApplicationCreate,
     ApplicationUpdate,
@@ -136,7 +143,12 @@ def _run_scan(request: ScanRequest) -> None:
         )
         state.done = state.total
 
-        if request.run_triage and not state.stop_requested:
+        if request.run_triage and not master_resume_exists():
+            state.add_log(
+                "Triagem pulada: cadastre seu currículo mestre na aba 'Currículo mestre'. "
+                "As vagas coletadas ficam como 'Nova' e podem ser triadas depois."
+            )
+        elif request.run_triage and not state.stop_requested:
             pending_ids = [r.job_id for r in results if r.job_id and r.created]
             pending_ids += [j["id"] for j in db.list_jobs(status="nova", archived=False) if j["id"] not in pending_ids]
             state.phase = "triando"
@@ -193,7 +205,12 @@ def index() -> HTMLResponse:
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
-    return {"status": "ok", "latex": renderer.latex_status(), "time": _now()}
+    return {
+        "status": "ok",
+        "latex": renderer.latex_status(),
+        "master_resume": {"exists": master_resume_exists()},
+        "time": _now(),
+    }
 
 
 @app.get("/api/stats")
@@ -459,7 +476,19 @@ def test_connection(provider: str) -> dict:
 # -------------------------- Currículo Mestre ------------------------------- #
 @app.get("/api/master-resume")
 def get_master_resume() -> dict:
-    return json.loads(MASTER_RESUME_PATH.read_text(encoding="utf-8"))
+    path = master_resume_path()
+    if not path.is_file():
+        raise HTTPException(
+            404,
+            {"missing": True, "message": "Currículo mestre ainda não cadastrado. Comece pelo modelo de exemplo."},
+        )
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@app.get("/api/master-resume/example")
+def get_master_resume_example() -> dict:
+    """Modelo fictício para a pessoa preencher com os próprios dados."""
+    return json.loads(MASTER_RESUME_EXAMPLE_PATH.read_text(encoding="utf-8"))
 
 
 def _validate_master(payload: Any) -> MasterResume:
@@ -486,13 +515,28 @@ def validate_master_resume(payload: Any = Body(...)) -> dict:
 @app.put("/api/master-resume")
 def put_master_resume(payload: Any = Body(...)) -> dict:
     master = _validate_master(payload)
-    backup = MASTER_RESUME_PATH.with_name("master_resume.backup.json")
-    if MASTER_RESUME_PATH.is_file():
-        backup.write_text(MASTER_RESUME_PATH.read_text(encoding="utf-8"), encoding="utf-8")
-    tmp = MASTER_RESUME_PATH.with_suffix(".json.tmp")
+    if _looks_like_example(master):
+        raise HTTPException(
+            422,
+            {"message": "Substitua os dados do modelo de exemplo pelos seus antes de salvar.",
+             "errors": [{"loc": "personal_info", "msg": "nome ou e-mail ainda são os do modelo de exemplo"}]},
+        )
+    path = master_resume_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    backup = path.with_name(path.stem + ".backup.json")
+    if path.is_file():
+        backup.write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+    tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(master.model_dump(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    tmp.replace(MASTER_RESUME_PATH)
-    return {"saved": True, "backup": backup.name}
+    tmp.replace(path)
+    return {"saved": True, "backup": backup.name if backup.exists() else None}
+
+
+def _looks_like_example(master: MasterResume) -> bool:
+    """Impede salvar o modelo fictício como se fosse o currículo real."""
+    example = json.loads(MASTER_RESUME_EXAMPLE_PATH.read_text(encoding="utf-8"))["personal_info"]
+    info = master.personal_info
+    return info.name == example["name"] or info.email == example["email"]
 
 
 def run() -> None:

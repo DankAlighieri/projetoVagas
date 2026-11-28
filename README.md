@@ -29,6 +29,15 @@ Requisitos externos:
 As chaves podem ir no `.env` ou ser cadastradas na aba **Configuração de LLMs** (ficam no SQLite
 local `data/autoresume.db`, ignorado pelo Git).
 
+## Seu currículo mestre
+
+Cada pessoa cadastra o **próprio** currículo. Na primeira execução, a aba **Currículo mestre** oferece
+"Começar pelo modelo de exemplo" ou "Importar arquivo JSON". O arquivo salvo fica em
+`data/master_resume.json` (configurável por `MASTER_RESUME_PATH`) e **não é versionado**: está no
+`.gitignore`, pois contém dados pessoais. O repositório traz só o modelo fictício
+`data/master_resume.example.json`. Para levar seu currículo a outro computador, use o botão
+**Exportar** e depois **Importar JSON** na outra máquina.
+
 ## Executar
 
 ```bash

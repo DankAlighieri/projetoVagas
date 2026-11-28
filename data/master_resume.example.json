@@ -1,0 +1,107 @@
+{
+  "personal_info": {
+    "name": "MARIA EXEMPLO DA SILVA",
+    "location": "Cidade Exemplo, UF",
+    "phone": "(00) 90000-0000",
+    "email": "maria.exemplo@example.com",
+    "linkedin": "https://www.linkedin.com/in/perfil-exemplo",
+    "github": "https://github.com/perfil-exemplo",
+    "languages": [
+      {
+        "language": "Inglês",
+        "proficiency": "Intermediário (leitura de documentação técnica)"
+      }
+    ]
+  },
+  "education": [
+    {
+      "degree": "Bacharelado em Engenharia de Computação",
+      "institution": "Universidade Exemplo",
+      "period": "Fev/2024 – Dez/2028 (previsão)"
+    }
+  ],
+  "complementary_education": [
+    "Curso de Introdução a Machine Learning",
+    "Curso de Sistemas Embarcados com ESP32"
+  ],
+  "skills_inventory": {
+    "languages": ["Python", "C", "JavaScript", "SQL"],
+    "frontend": ["React", "Tailwind CSS"],
+    "backend_and_apis": ["APIs REST", "Validação de Dados"],
+    "ai_and_computer_vision": ["Visão Computacional", "Classificação de Imagens", "TensorFlow", "Keras", "scikit-learn", "NumPy"],
+    "embedded_and_electronics": ["ESP32", "Firmware em C", "Telemetria"],
+    "databases": ["PostgreSQL", "Modelagem Relacional"],
+    "devops_and_tools": ["Linux", "Git", "GitHub"],
+    "software_engineering": ["Testes Unitários", "Scrum", "Levantamento de Requisitos"]
+  },
+  "experiences": [
+    {
+      "id": "exp_laboratorio",
+      "organization": "Laboratório de Visão Computacional — Universidade Exemplo",
+      "role": "Bolsista de Iniciação Científica",
+      "period": "Mar/2025 – Atual",
+      "domains": ["IA", "Visão Computacional"],
+      "bullets": [
+        "Construção e rotulação de dataset de imagens para classificação de defeitos em peças.",
+        "Treinamento e avaliação de modelos de classificação de imagens com TensorFlow e Keras."
+      ]
+    },
+    {
+      "id": "exp_empresa_jr",
+      "organization": "Empresa Júnior Exemplo",
+      "role": "Desenvolvedora Back-end",
+      "period": "Ago/2024 – Fev/2025",
+      "domains": ["Backend", "Software"],
+      "bullets": [
+        "Desenvolvimento de APIs REST com validação de dados e persistência em PostgreSQL.",
+        "Versionamento de código com Git/GitHub e participação em cerimônias Scrum."
+      ]
+    },
+    {
+      "id": "exp_monitoria",
+      "organization": "Universidade Exemplo",
+      "role": "Monitora de Programação em C",
+      "period": "2024",
+      "domains": ["Software", "Embarcados"],
+      "bullets": [
+        "Apoio a estudantes em exercícios de programação em C e lógica de algoritmos."
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj_classificador",
+      "name": "Classificador de Imagens Leve",
+      "subtitle": "Python | TensorFlow | Keras",
+      "period": "2025",
+      "repo": "https://github.com/perfil-exemplo/classificador",
+      "domains": ["IA", "Visão Computacional"],
+      "bullets": [
+        "Rede neural convolucional com 97,8% de acurácia no conjunto de teste.",
+        "Otimização do modelo reduzindo o tamanho do arquivo em 85%."
+      ]
+    },
+    {
+      "id": "proj_estacao",
+      "name": "Estação Meteorológica com ESP32",
+      "subtitle": "ESP32 | Firmware em C | Telemetria",
+      "period": "2025",
+      "repo": null,
+      "domains": ["Embarcados", "IoT"],
+      "bullets": [
+        "Firmware em C para leitura de sensores e envio de telemetria."
+      ]
+    },
+    {
+      "id": "proj_portfolio",
+      "name": "Portfólio Pessoal",
+      "subtitle": "React | Tailwind CSS",
+      "period": "2024",
+      "repo": "https://github.com/perfil-exemplo/portfolio",
+      "domains": ["Frontend"],
+      "bullets": [
+        "Site pessoal responsivo com React e Tailwind CSS."
+      ]
+    }
+  ]
+}

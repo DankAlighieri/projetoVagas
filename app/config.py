@@ -23,7 +23,8 @@ DATA_DIR: Path = BASE_DIR / "data"
 OUTPUTS_DIR_DEFAULT: Path = BASE_DIR / "outputs"
 
 ENV_FILE: Path = BASE_DIR / ".env"
-MASTER_RESUME_PATH: Path = DATA_DIR / "master_resume.json"
+MASTER_RESUME_DEFAULT_PATH: Path = DATA_DIR / "master_resume.json"  # dados pessoais: fora do Git
+MASTER_RESUME_EXAMPLE_PATH: Path = DATA_DIR / "master_resume.example.json"  # modelo fictício versionado
 RESUME_TEMPLATE_PATH: Path = TEMPLATES_DIR / "resume_template.tex.j2"
 INDEX_HTML_PATH: Path = TEMPLATES_DIR / "index.html"
 DATABASE_PATH_DEFAULT: Path = DATA_DIR / "autoresume.db"
@@ -98,6 +99,7 @@ class AppConfig:
     app_port: int
     database_path: Path
     outputs_dir: Path
+    master_resume_path: Path
     pdflatex_bin: str
 
 
@@ -119,6 +121,7 @@ def get_config() -> AppConfig:
         app_port=_env_int("APP_PORT", 8000),
         database_path=_resolve_path(os.getenv("DATABASE_PATH"), DATABASE_PATH_DEFAULT),
         outputs_dir=_resolve_path(os.getenv("OUTPUTS_DIR"), OUTPUTS_DIR_DEFAULT),
+        master_resume_path=_resolve_path(os.getenv("MASTER_RESUME_PATH"), MASTER_RESUME_DEFAULT_PATH),
         pdflatex_bin=os.getenv("PDFLATEX_BIN", "pdflatex").strip() or "pdflatex",
     )
 
@@ -136,3 +139,12 @@ def job_output_dir(job_id: int | str) -> Path:
     path = get_config().outputs_dir / f"job_{safe_id}"
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def master_resume_path() -> Path:
+    """Caminho do currículo mestre da pessoa que usa o app (configurável por MASTER_RESUME_PATH)."""
+    return get_config().master_resume_path
+
+
+def master_resume_exists() -> bool:
+    return master_resume_path().is_file()

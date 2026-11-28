@@ -53,6 +53,13 @@
 
   <main class="max-w-7xl mx-auto px-4 py-6">
 
+    <!-- Aviso: currículo mestre não cadastrado -->
+    <div x-cloak x-show="health && !health.master_resume.exists && tab !== 'master'"
+         class="mb-4 rounded-lg border border-sky-300 bg-sky-50 px-4 py-3 text-sm text-sky-900 flex flex-wrap items-center justify-between gap-2">
+      <span><strong>Primeiro passo:</strong> cadastre o seu currículo mestre. A triagem e a geração de currículos usam somente os dados que você informar.</span>
+      <button @click="setTab('master')" class="bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded-md text-xs font-medium">Cadastrar meu currículo</button>
+    </div>
+
     <!-- Aviso LaTeX -->
     <div x-cloak x-show="health && !health.latex.available"
          class="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -275,13 +282,30 @@
           <h2 class="text-lg font-semibold text-brand-700">Currículo mestre (fonte da verdade)</h2>
           <p class="text-xs text-slate-500">Tudo que a IA pode usar sai daqui. O guardrail bloqueia qualquer termo ausente neste JSON.</p>
         </div>
-        <div class="flex gap-2">
+        <div class="flex gap-2" x-show="!master.missing || master.text">
+          <label class="border rounded px-3 py-1.5 bg-white text-sm cursor-pointer">Importar JSON
+            <input type="file" accept=".json,application/json" class="hidden" @change="importMasterFile($event)"></label>
+          <button @click="downloadMaster()" class="border rounded px-3 py-1.5 bg-white text-sm">Exportar</button>
           <button @click="formatMaster()" class="border rounded px-3 py-1.5 bg-white text-sm">Formatar</button>
           <button @click="loadMaster()" class="border rounded px-3 py-1.5 bg-white text-sm">Recarregar</button>
           <button @click="saveMaster()" :disabled="!master.valid" class="bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white px-4 py-1.5 rounded-md text-sm font-medium">Salvar</button>
         </div>
       </div>
-      <div class="grid lg:grid-cols-3 gap-4">
+      <!-- Onboarding: ainda não há currículo cadastrado -->
+      <div x-show="master.missing && !master.text" class="bg-white rounded-xl border border-slate-200 shadow-sm p-8 text-center max-w-2xl mx-auto">
+        <h3 class="text-lg font-semibold text-brand-700">Bem-vindo(a)! Vamos cadastrar o seu currículo.</h3>
+        <p class="text-sm text-slate-600 mt-2">
+          O currículo mestre reúne tudo o que é verdade sobre você: formação, experiências, projetos e skills.
+          A IA só pode usar o que estiver aqui, e o auditor anti-alucinação bloqueia qualquer coisa a mais.
+        </p>
+        <p class="text-xs text-slate-500 mt-2">Seus dados ficam só neste computador (<code>data/master_resume.json</code>), fora do Git.</p>
+        <div class="flex flex-wrap justify-center gap-3 mt-5">
+          <button @click="startFromExample()" class="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-md text-sm font-medium">Começar pelo modelo de exemplo</button>
+          <label class="border rounded-md px-4 py-2 text-sm cursor-pointer hover:bg-slate-50">Importar arquivo JSON
+            <input type="file" accept=".json,application/json" class="hidden" @change="importMasterFile($event)"></label>
+        </div>
+      </div>
+      <div class="grid lg:grid-cols-3 gap-4" x-show="!master.missing || master.text">
         <textarea x-model="master.text" @input.debounce.500ms="validateMaster()" spellcheck="false"
                   class="lg:col-span-2 h-[70vh] w-full border rounded-lg p-3 font-mono text-xs bg-white"></textarea>
         <div class="bg-white rounded-lg border p-4 text-sm h-fit">
@@ -425,7 +449,7 @@ function app() {
     scanForm: { urls: '', search_urls: '', use_saved_search_urls: true, run_triage: true, max_links_per_search: 15 },
     scan: { running: false, log: [], percent: 0, done: 0, total: 0 },
     settings: { min_score: 65, search_urls: [] }, settingsForm: {}, tests: {},
-    master: { text: '', valid: true, errors: [], summary: null, dirty: false },
+    master: { text: '', valid: true, errors: [], summary: null, dirty: false, missing: false },
     detail: { open: false, job: null, view: 'cv', diffHtml: '', stamp: 0 },
     manual: { open: false, title: '', url: '', markdown: '' },
     pollTimer: null,
@@ -619,11 +643,49 @@ function app() {
 
     // -------------------------- currículo mestre --------------------------
     async loadMaster() {
-      const data = await this.api('/api/master-resume');
+      if (this.master.dirty && this.master.text && !confirm('Descartar alterações não salvas?')) return;
+      try {
+        const data = await this.api('/api/master-resume', { silent: true });
+        this.master.missing = false;
+        this.master.text = JSON.stringify(data, null, 2);
+        this.master.dirty = false;
+        await this.validateMaster(false);
+      } catch (e) {
+        if (e.status === 404) {
+          this.master = { text: '', valid: false, errors: [], summary: null, dirty: false, missing: true };
+        } else {
+          this.toast(e.message, 'error');
+        }
+      }
+    },
+    async startFromExample() {
+      const data = await this.api('/api/master-resume/example');
       if (!data) return;
       this.master.text = JSON.stringify(data, null, 2);
-      this.master.dirty = false;
-      await this.validateMaster(false);
+      await this.validateMaster(true);
+      this.toast('Modelo carregado. Substitua os dados fictícios pelos seus e clique em Salvar.', 'info');
+    },
+    importMasterFile(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+      if (file.size > 1_000_000) return this.toast('Arquivo muito grande (máx. 1 MB).', 'error');
+      const reader = new FileReader();
+      reader.onload = async () => {
+        this.master.text = String(reader.result || '');
+        this.formatMaster();
+        await this.validateMaster(true);
+        this.toast(this.master.valid ? 'Arquivo importado. Revise e clique em Salvar.' : 'Arquivo importado com erros de validação.', this.master.valid ? 'info' : 'error');
+      };
+      reader.readAsText(file, 'utf-8');
+    },
+    downloadMaster() {
+      const blob = new Blob([this.master.text], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'master_resume.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
     },
     formatMaster() {
       try { this.master.text = JSON.stringify(JSON.parse(this.master.text), null, 2); } catch (e) { this.toast('JSON com erro de sintaxe: ' + e.message, 'error'); }
@@ -645,7 +707,11 @@ function app() {
       await this.validateMaster(false);
       if (!this.master.valid) return this.toast('Corrija os erros antes de salvar.', 'error');
       const res = await this.api('/api/master-resume', { method: 'PUT', body: JSON.parse(this.master.text) });
-      if (res) { this.master.dirty = false; this.toast('Currículo mestre salvo (backup criado).', 'ok'); }
+      if (res) {
+        this.master.dirty = false; this.master.missing = false;
+        this.toast(res.backup ? 'Currículo mestre salvo (backup da versão anterior criado).' : 'Currículo mestre salvo. Agora você já pode triar vagas!', 'ok');
+        this.loadHealth();
+      }
     },
   };
 }

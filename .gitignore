@@ -43,3 +43,6 @@ desktop.ini
 # Backups automáticos do editor do currículo mestre
 data/*.backup.json
 data/*.json.tmp
+
+# Currículo mestre real de cada pessoa (dados pessoais — nunca versionar)
+data/master_resume.json
